@@ -3,6 +3,8 @@ import { Input } from "@/components/ui/input";
 import { useEffect, useState, useId, useCallback } from "react";
 import { ImageIcon, ImageOff, X, Upload } from "lucide-react";
 import { toast } from "sonner";
+import ImageCropDialog from "@/components/dialogs/ImageCropDialog";
+import { imageSizeOf, isSquareSize } from "@/utils/cropImage";
 
 // เพดานของไฟล์ต้นฉบับ รูปถูกย่อเหลือ 720x720 ก่อนส่ง
 // เซิร์ฟเวอร์มีเพดาน ~5MB ที่วัดหลังย่อ จึงเป็นคนละค่ากันโดยตั้งใจ
@@ -23,6 +25,8 @@ const FormUploadImage = ({
   const [isDeleting] = useState(false);
   const [, setIsMarkedForDeletion] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  // รูปที่ไม่เป็นจัตุรัส ครอปก่อนใช้ { file, url }
+  const [cropSource, setCropSource] = useState(null);
   const inputId = useId();
 
   useEffect(() => {
@@ -66,10 +70,8 @@ const FormUploadImage = ({
     return true;
   };
 
-  const processFile = useCallback(
+  const acceptFile = useCallback(
     (file) => {
-      if (!validateFile(file)) return;
-
       if (previewImage && previewImage.startsWith("blob:")) {
         URL.revokeObjectURL(previewImage);
       }
@@ -85,6 +87,35 @@ const FormUploadImage = ({
     },
     [previewImage, setSelectedImage],
   );
+
+  const clearInput = () => {
+    const input = document.getElementById(inputId);
+    if (input) input.value = "";
+  };
+
+  // รูปจัตุรัสใช้ได้เลย รูปอื่นเปิดหน้าต่างครอปก่อน ไม่ต้องมาแก้ทีหลังในรายการที่ต้องตรวจสอบ
+  const processFile = async (file) => {
+    if (!validateFile(file)) return;
+    const url = URL.createObjectURL(file);
+    try {
+      const { width, height } = await imageSizeOf(url);
+      if (isSquareSize(width, height)) {
+        URL.revokeObjectURL(url);
+        acceptFile(file);
+        return;
+      }
+      setCropSource({ file, url });
+    } catch {
+      URL.revokeObjectURL(url);
+      clearInput();
+      toast.error("เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปอื่น");
+    }
+  };
+
+  const closeCrop = () => {
+    if (cropSource) URL.revokeObjectURL(cropSource.url);
+    setCropSource(null);
+  };
 
   const handleOnChange = (e) => {
     const file = e.target.files[0];
@@ -232,6 +263,19 @@ const FormUploadImage = ({
           )}
         </label>
       </div>
+
+      <ImageCropDialog
+        source={cropSource}
+        onCancel={() => {
+          closeCrop();
+          // ยกเลิกแล้วเลือกไฟล์เดิมซ้ำได้ ไม่งั้นช่องเลือกไฟล์ไม่แจ้งว่าเปลี่ยน
+          clearInput();
+        }}
+        onDone={(cropped) => {
+          closeCrop();
+          acceptFile(cropped);
+        }}
+      />
     </div>
   );
 };

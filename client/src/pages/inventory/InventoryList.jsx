@@ -82,30 +82,32 @@ const InventoryList = () => {
     const highlightKey = highlightKeyRef.current;
     if (!open && highlightKey) {
       highlightKeyRef.current = null;
-      // รอไดอะล็อกปิดเสร็จก่อน ไม่งั้นหน้ายังถูกล็อกการเลื่อนอยู่
+      // รอไดอะล็อกปิดเสร็จก่อน (300 มิลลิวินาที) ไม่งั้นหน้ายังถูกล็อกการเลื่อนอยู่
       setTimeout(() => {
         const card = document.querySelector(
           `[data-inventory-item="${highlightKey}"]`,
         );
         if (!card) return;
-        // ไฮไลต์ตอนเลื่อนถึงแล้ว ไม่งั้นรายการยาวไฮไลต์หมดก่อนการ์ดขึ้นจอ
+        // ไฮไลต์พร้อมเริ่มเลื่อน แล้วค้างไว้อีกครู่หลังเลื่อนถึง การ์ดไกลๆ จะไม่ขึ้นจอมาตอนไฮไลต์หายแล้ว
         // เบราว์เซอร์ที่ไม่มี scrollend หรือไม่ต้องเลื่อนเลย ใช้เวลาสำรองแทน
+        setHighlightedItem(highlightKey);
         let done = false;
-        const highlight = () => {
+        const fadeOut = () => {
           if (done) return;
           done = true;
-          window.removeEventListener("scrollend", highlight);
-          setHighlightedItem(highlightKey);
-          setTimeout(() => setHighlightedItem(null), 1500);
+          window.removeEventListener("scrollend", fadeOut);
+          setTimeout(() => setHighlightedItem(null), 1200);
         };
-        window.addEventListener("scrollend", highlight, { once: true });
-        const before = window.scrollY;
+        const rect = card.getBoundingClientRect();
+        const isVisible = rect.top >= 0 && rect.bottom <= window.innerHeight;
+        if (isVisible) {
+          fadeOut();
+          return;
+        }
+        window.addEventListener("scrollend", fadeOut, { once: true });
         card.scrollIntoView({ block: "center", behavior: "smooth" });
-        setTimeout(() => {
-          if (window.scrollY === before) highlight();
-        }, 100);
-        setTimeout(highlight, 1500);
-      }, 350);
+        setTimeout(fadeOut, 1500);
+      }, 320);
     }
     if (!open && openItemParam) {
       const next = new URLSearchParams(searchParams);

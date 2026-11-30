@@ -286,6 +286,9 @@ exports.createRepair = async (req, res) => {
   const isSale = type === "SALE";
   const skipVehicle = isSale || !!noVehicle;
 
+  // บิลเครดิตใหม่ หน้าเว็บพาไปกองเครดิตของประเภทลูกค้า (หน่วยงาน ร้านค้า หรือลูกค้าทั่วไป)
+  let organizationType = null;
+
   await prisma.$transaction(async (tx) => {
     const vehicle = skipVehicle
       ? null
@@ -303,6 +306,7 @@ exports.createRepair = async (req, res) => {
       taxId,
       phoneNumber,
     });
+    organizationType = customer?.organizationType ?? null;
 
     // ขายหน้าร้านบันทึกจบในครั้งเดียว ยกเว้นเลือกเครดิต บิลไปพักที่สถานะเครดิต ยอดยังไม่เข้ารายงาน
     // ชำระทีหลัง (ลูกค้าไปเอาเงินแป๊บเดียว) พักไว้ที่ซ่อมเสร็จสิ้นแบบงานซ่อมที่รอจ่าย ไม่ออกเลขใบส่งของ
@@ -343,7 +347,7 @@ exports.createRepair = async (req, res) => {
     await assignRepairDocumentNo(tx, repair.id);
   });
 
-  res.json({ message: "สร้างงานซ่อมเรียบร้อยแล้ว" });
+  res.json({ message: "สร้างงานซ่อมเรียบร้อยแล้ว", organizationType });
 };
 
 exports.updateRepair = async (req, res) => {

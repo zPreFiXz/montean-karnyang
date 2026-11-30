@@ -37,6 +37,7 @@ import {
 } from "@/constants/paymentMethods";
 import { usePrefetchPages } from "@/routes/pageImports";
 import { getDisplayBrand } from "@/utils/repairDisplay";
+import { creditPathFor } from "@/constants/organizations";
 
 // อะไหล่ช่วงล่างที่เลือกข้างเองจากรายการซ่อมเพิ่มเติมก็จัดเข้ากลุ่มตามข้าง
 // หลังบันทึกไม่รู้แล้วว่าเลือกมาจากไหน หน้ารายละเอียดจึงจัดแบบนี้เหมือนกัน (ดู isSavedTabItem)
@@ -240,7 +241,7 @@ const RepairReview = () => {
           });
         }
       } else {
-        await withMinDuration(() => createRepair(repair));
+        const res = await withMinDuration(() => createRepair(repair));
         clearAllDrafts();
         toast.success(
           isCreditChoice
@@ -257,7 +258,7 @@ const RepairReview = () => {
         } else {
           navigate(
             isCreditChoice
-              ? "/organizations?type=general"
+              ? creditPathFor(res?.data?.organizationType)
               : isPayLaterChoice
                 ? "/repairs?status=completed"
                 : isSale

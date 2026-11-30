@@ -21,10 +21,15 @@ exports.createImage = async (req, res) => {
     createError(400, "ไฟล์รูปภาพมีขนาดใหญ่เกินไป (สูงสุด 5MB)");
   }
 
+  // เก็บทุกรูปเป็น 720x720 เท่ากัน (ขนาดเดียวกับที่หน้าเว็บย่อหรือครอบตัดให้) รูปเล็กขยายขึ้น
+  // รูปที่ไม่เป็นจัตุรัสเติมขอบขาว ไม่ตัดส่วนไหนทิ้ง (หน้าเว็บครอบตัดก่อนแล้ว ทางนี้กันรูปที่หลุดมา)
   const result = await cloudinary.uploader.upload(image, {
     public_id: `${Date.now()}`,
     resource_type: "image",
     folder: UPLOAD_FOLDER,
+    transformation: [
+      { width: 720, height: 720, crop: "pad", background: "white" },
+    ],
   });
 
   res.json({ publicId: result.public_id, secureUrl: result.secure_url });
