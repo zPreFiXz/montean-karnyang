@@ -100,6 +100,7 @@ exports.listInventory = async (req, res) => {
             { partNumber: { contains: search } },
             { name: { contains: search } },
             { brand: { contains: search } },
+            { oemNumbers: { some: { number: { contains: search } } } },
           ],
         },
       ],
@@ -111,10 +112,12 @@ exports.listInventory = async (req, res) => {
     partFilter.category = { name: category };
     serviceFilter.category = { name: category };
   } else if (search) {
+    // ค้นด้วยรหัสแท้ได้ด้วย ลูกค้าหรือร้านอะไหล่มักบอกเป็นรหัสศูนย์
     partFilter.OR = [
       { name: { contains: search } },
       { brand: { contains: search } },
       { partNumber: { contains: search } },
+      { oemNumbers: { some: { number: { contains: search } } } },
     ];
     serviceFilter.name = { contains: search };
   }
@@ -129,6 +132,7 @@ exports.listInventory = async (req, res) => {
         category: true,
         tireLots: { orderBy: { createdAt: "asc" } },
         oilSource: OIL_SOURCE_SELECT,
+        oemNumbers: { select: { number: true }, orderBy: { id: "asc" } },
       },
     }),
     prisma.service.findMany({
@@ -189,6 +193,7 @@ exports.getInventory = async (req, res) => {
         category: true,
         tireLots: { orderBy: { createdAt: "asc" } },
         oilSource: OIL_SOURCE_SELECT,
+        oemNumbers: { select: { number: true }, orderBy: { id: "asc" } },
       },
     });
 
@@ -310,7 +315,7 @@ exports.listInventoryRepairs = async (req, res) => {
 
 // ไม่มีรายการตั้งต้นในโค้ด หน่วยที่พิมพ์เพิ่มจะโผล่ให้เลือกครั้งต่อไปเอง เรียงตามที่ใช้บ่อย
 exports.listUnits = async (req, res) => {
-  const [parts, services, partLines, serviceLines] = await Promise.all([
+  const [parts, services, partLines, serviceLines, groups] = await Promise.all([
     prisma.part.groupBy({ by: ["unit"], _count: { _all: true } }),
     prisma.service.groupBy({
       by: ["unit"],
@@ -331,6 +336,12 @@ exports.listUnits = async (req, res) => {
       },
       _count: { _all: true },
     }),
+    // กลุ่มบริการที่ตั้งไว้แล้ว ให้ช่องกลุ่มในฟอร์มบริการเลือกได้ ไม่ต้องพิมพ์ซ้ำจนสะกดไม่ตรงกัน
+    prisma.service.groupBy({
+      by: ["groupName"],
+      where: { groupName: { not: null } },
+      _count: { _all: true },
+    }),
   ]);
 
   const rank = (...sources) => {
@@ -349,5 +360,6 @@ exports.listUnits = async (req, res) => {
   res.json({
     partUnits: rank([parts, "unit"], [partLines, "itemUnit"]),
     serviceUnits: rank([services, "unit"], [serviceLines, "itemUnit"]),
+    serviceGroups: rank([groups, "groupName"]),
   });
 };

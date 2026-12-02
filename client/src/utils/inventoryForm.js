@@ -22,6 +22,7 @@ export const itemToFormValues = (item) => {
       name: item.name,
       price: item.price,
       unit: item.unit || "",
+      groupName: item.groupName || "",
       suspensionType: toSideOptionId(item.attributes),
     };
   }
@@ -37,6 +38,7 @@ export const itemToFormValues = (item) => {
     unit: isTireCategoryName(item.category?.name) ? TIRE_UNIT : item.unit || "",
     stockQuantity: item.stockQuantity,
     minStockLevel: item.minStockLevel,
+    oemNumbers: (item.oemNumbers || []).map(({ number }) => ({ number })),
     unlimitedStock: !!item.unlimitedStock,
     oilSourceId: item.oilSourceId || "",
     oilLiters: item.oilLiters != null ? String(Number(item.oilLiters)) : "",
@@ -74,6 +76,8 @@ export const toServicePayload = (data, image) => ({
   description: data.description || undefined,
   unit: data.unit?.trim() || undefined,
   perSide: toPerSide(data.suspensionType),
+  // ส่งค่าว่างมา = เอาออกจากกลุ่ม เซิร์ฟเวอร์เก็บเป็น null
+  groupName: data.groupName?.trim() || "",
   image,
   categoryId: data.categoryId,
 });
@@ -101,6 +105,10 @@ export const toPartPayload = (data, image, kind) => ({
   minStockLevel:
     kind.isOilKit || unlimitedOf(data, kind) ? 0 : data.minStockLevel,
   unlimitedStock: unlimitedOf(data, kind),
+  // ส่งทั้งชุดทุกครั้ง เซิร์ฟเวอร์แทนที่ชุดเดิม ส่งว่าง = ลบรหัสแท้ทั้งหมด
+  oemNumbers: (data.oemNumbers || [])
+    .map(({ number }) => number?.trim())
+    .filter(Boolean),
   oilSourceId: kind.isOilKit ? Number(data.oilSourceId) : null,
   oilLiters: kind.isOilKit ? Number(data.oilLiters) : null,
   attributes: kind.isTire

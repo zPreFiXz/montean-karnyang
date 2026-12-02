@@ -114,15 +114,25 @@ const purchaseAmountOf = (purchase) =>
   Math.round(Number(purchase.quantity || 0) * Number(purchase.unitPrice || 0));
 const purchaseTotalOf = (purchases = []) =>
   purchases.reduce((sum, purchase) => sum + purchaseAmountOf(purchase), 0);
-// แผ่นละรายการ [{ kind: "bill" | "purchase", item, index }] index = ลำดับในหมวดของตัวเอง
-const billSheets = (repairs, purchases = []) => {
+// แผ่นละรายการ [{ kind: "bill" | "purchase", item, index, row? }] index = ลำดับในหมวดของตัวเอง
+// itemized = แสดงรายการอะไหล่ แถวบิลแตกเป็นแถวละรายการ (row ดู billItemRows) บิลที่ไม่มีรายการยังเป็นแถวเดียว
+const billSheets = (repairs, purchases = [], { itemized = false } = {}) => {
+  const billEntries = (item, index) => {
+    // บิลที่มีรถแสดงแบบเดิม (ยี่ห้อรุ่นกับทะเบียน) ลูกค้าเทียบกับรถที่ส่งเข้ามาซ่อม
+    const rows = itemized && !item.vehicle ? billItemRows(item) : [];
+    return rows.length
+      ? rows.map((row, i) => ({
+          kind: "bill",
+          item,
+          index,
+          row,
+          isFirst: i === 0,
+          height: BILL_ROW_HEIGHT[2],
+        }))
+      : [{ kind: "bill", item, index, height: billRowHeight(item) }];
+  };
   const entries = [
-    ...repairs.map((item, index) => ({
-      kind: "bill",
-      item,
-      index,
-      height: billRowHeight(item),
-    })),
+    ...repairs.flatMap(billEntries),
     ...purchases.map((item, index) => ({
       kind: "purchase",
       item,
@@ -1479,6 +1489,39 @@ const billDate = (value) =>
 
 // จำนวนทศนิยมเท่าที่มี 2 ชิ้น 1.5 ลิตร (ตรงกับ formatQuantity ฝั่งหน้าเว็บ)
 const quantityText = (value) => String(Number(Number(value || 0).toFixed(2)));
+// ใบวางบิลแบบแสดงรายการอะไหล่: แต่ละรายการในบิลเป็นแถวของตัวเอง ชื่อ / จำนวน × ราคา
+// ชื่อและราคาเดียวกันรวมเป็นแถวเดียว (ซ้ายขวาของช่วงล่างเก็บแยกบรรทัด) แถวแรกของบิลบอกเลขใบส่งของกับวันที่
+// (ต้องตรงกับ billItemRows ฝั่งหน้าเว็บใน receipt.js)
+const billItemRows = (repair) => {
+  const rows = [];
+  const byKey = new Map();
+  for (const item of repair.repairItems || []) {
+    const key = `${item.itemName}|${item.unitPrice}`;
+    const row = byKey.get(key);
+    if (row) {
+      row.quantity += Number(item.quantity || 0);
+      continue;
+    }
+    const next = {
+      key,
+      name: item.itemName,
+      quantity: Number(item.quantity || 0),
+      unitPrice: Number(item.unitPrice || 0),
+      unit: unitOf(item),
+    };
+    byKey.set(key, next);
+    rows.push(next);
+  }
+  return rows.map((row) => ({
+    ...row,
+    amount: Math.round(row.quantity * row.unitPrice),
+    lines: [
+      row.name,
+      `${quantityText(row.quantity)}${row.unit ? ` ${row.unit}` : ""} × ${formatMoney(row.unitPrice)}`,
+    ],
+  }));
+};
+
 // แถวอะไหล่ที่รับจากร้าน: ชื่อ / จำนวน × ราคา (ต้องตรงกับ purchaseLines ใน CreditSummaryPaper)
 const purchaseLines = (purchase) => [
   purchase.itemName,
@@ -1486,21 +1529,35 @@ const purchaseLines = (purchase) => [
 ];
 
 // purchases = อะไหล่ที่เรารับจากร้านค้า หักกลบในใบเดียว ยอดติดลบ = ร้านเราต้องจ่ายร้านเขา
+// itemized = แสดงรายการอะไหล่แทนแถวละบิล (สวิตช์ในหน้าตัวอย่างใบวางบิล)
+// billedAt = วันที่ออกใบเก่า (ไม่ส่ง = วันนี้) paid = ใบเก่าของเดือนที่ชำระครบแล้ว ไม่มี QR รับเงิน
 const buildOrganizationBillHtml = (
   customer,
   repairs,
   billingNo,
   purchases = [],
+  { itemized = false, billedAt: issuedAt, paid = false } = {},
 ) => {
-  // วันที่วางบิลคือวันที่พิมพ์ ต่างจากใบเสร็จที่ใช้วันเปิดบิล
-  const billedAt = new Date();
+  // วันที่วางบิลคือวันที่พิมพ์ ต่างจากใบเสร็จที่ใช้วันเปิดบิล ใบเก่าใช้วันที่ออกครั้งแรก
+  const billedAt = issuedAt ? new Date(issuedAt) : new Date();
   const billTotal = repairs.reduce(
     (sum, repair) => sum + Number(repair.totalPrice || 0),
     0,
   );
   const purchaseTotal = purchaseTotalOf(purchases);
   const net = billTotal - purchaseTotal;
-  const pages = billSheets(repairs, purchases);
+  const pages = billSheets(repairs, purchases, { itemized });
+
+  // แถวรายการอะไหล่ของบิล ลำดับ เลขที่ และวันที่ขึ้นแค่แถวแรกของบิล (ต้องตรงกับ CreditSummaryPaper)
+  const billItemRowHtml = ({ item: repair, index, row, isFirst }) => `<tr>
+        <td class="c">${isFirst ? index + 1 : ""}</td>
+        <td class="c" style="white-space:nowrap">${isFirst ? escapeHtml(repair.deliveryNo || repair.receiptNo || String(repair.id)) : ""}</td>
+        <td class="c" style="white-space:nowrap">${isFirst ? escapeHtml(billDate(receiptDateOf(repair))) : ""}</td>
+        <td class="two-line">${row.lines
+          .map((line) => `<div>${escapeHtml(line)}</div>`)
+          .join("")}</td>
+        <td class="r">${formatMoney(row.amount)}</td>
+      </tr>`;
 
   const billRowHtml = (repair, index) => `<tr>
         <td class="c">${index + 1}</td>
@@ -1555,7 +1612,9 @@ const buildOrganizationBillHtml = (
     const rows = pageEntries
       .map((entry) =>
         entry.kind === "bill"
-          ? billRowHtml(entry.item, entry.index)
+          ? entry.row
+            ? billItemRowHtml(entry)
+            : billRowHtml(entry.item, entry.index)
           : purchaseRowHtml(entry.item, entry.index),
       )
       .join("");
@@ -1612,7 +1671,7 @@ const buildOrganizationBillHtml = (
   }
 
   </div>
-  ${isLastPage && net > 0 ? PAYMENT_QR_HTML : ""}
+  ${isLastPage && net > 0 && !paid ? PAYMENT_QR_HTML : ""}
 </div>`;
   };
 
@@ -1638,6 +1697,7 @@ module.exports = {
     receiptDocTitle,
     billPages,
     billSheets,
+    billItemRows,
     receiptDateOf,
     jobSheetPages: (repair) =>
       jobSheetPages(repair, ({ item, sideLabel }) =>

@@ -16,6 +16,19 @@ const normalizeLots = (tireLots) =>
         .filter((lot) => lot.dotCode && lot.quantity > 0)
     : null;
 
+// ตัดช่องว่างและรหัสซ้ำ (ไม่สนตัวพิมพ์ เหมือนที่ฐานข้อมูลเทียบ) ไม่ส่งมา = ไม่แตะรหัสเดิม
+const normalizeOemNumbers = (oemNumbers) =>
+  Array.isArray(oemNumbers)
+    ? [
+        ...new Map(
+          oemNumbers
+            .map((number) => String(number || "").trim())
+            .filter(Boolean)
+            .map((number) => [number.toLowerCase(), number]),
+        ).values(),
+      ]
+    : null;
+
 const sumLotQuantity = (lots) =>
   lots.reduce((total, lot) => total + lot.quantity, 0);
 
@@ -80,10 +93,14 @@ exports.createPart = async (req, res) => {
 
   const lots = normalizeLots(tireLots);
 
+  const oemNumbers = normalizeOemNumbers(req.body.oemNumbers);
   const created = await prisma.part.create({
     data: {
       ...partDataFrom(req.body, lots),
       tireLots: lots ? { create: lots } : undefined,
+      oemNumbers: oemNumbers?.length
+        ? { create: oemNumbers.map((number) => ({ number })) }
+        : undefined,
     },
   });
 
@@ -130,6 +147,16 @@ exports.updatePart = async (req, res) => {
     // ลบล็อตเก่าเสมอ รวมถึงตอนย้ายยางไปหมวดที่กรอกจำนวนตรงๆ ไม่งั้นตอนขายจะตัดจากล็อตที่ไม่ตรงกับสต็อก
     await tx.tireLot.deleteMany({ where: { partId: Number(id) } });
     if (lots) data.tireLots = { create: lots };
+    // ฟอร์มส่งรหัสแท้ทั้งชุดมาทุกครั้ง แทนที่ชุดเดิมทั้งหมด
+    const oemNumbers = normalizeOemNumbers(req.body.oemNumbers);
+    if (oemNumbers) {
+      await tx.partOemNumber.deleteMany({ where: { partId: Number(id) } });
+      if (oemNumbers.length) {
+        data.oemNumbers = {
+          create: oemNumbers.map((number) => ({ number })),
+        };
+      }
+    }
     const part = await tx.part.update({
       where: { id: Number(id) },
       data,
@@ -217,6 +244,20 @@ exports.deletePart = async (req, res) => {
 };
 
 // ยี่ห้อกับชื่อที่เคยใช้ในหมวดนี้ ไว้ให้ฟอร์มเพิ่มอะไหล่แนะนำ ไม่ต้องพิมพ์เองทุกครั้ง
+// ฟอร์มอะไหล่เช็กระหว่างพิมพ์ว่ารหัสนี้มีอยู่แล้วไหม excludeId = อะไหล่ที่กำลังแก้ (รหัสเดิมของตัวเองไม่นับ)
+// ฐานข้อมูลเทียบแบบไม่สนตัวพิมพ์เล็กใหญ่ (collation _ci) ตรงกับที่ createPart/updatePart ปฏิเสธ
+exports.checkPartNumber = async (req, res) => {
+  const partNumber = String(req.query.partNumber || "").trim();
+  const excludeId = Number(req.query.excludeId) || null;
+  if (!partNumber) return res.json({ part: null });
+
+  const part = await prisma.part.findUnique({
+    where: { partNumber },
+    select: { id: true, brand: true, name: true },
+  });
+  res.json({ part: part && part.id !== excludeId ? part : null });
+};
+
 exports.listPartHints = async (req, res) => {
   const categoryId = Number(req.query.categoryId);
   if (!Number.isInteger(categoryId)) {

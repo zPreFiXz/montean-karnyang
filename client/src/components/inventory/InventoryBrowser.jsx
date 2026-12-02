@@ -18,6 +18,8 @@ import {
   hasTypeFilter,
   typeOf,
   NO_CATEGORY_GROUP,
+  SERVICE_GROUP,
+  serviceTypeOptions,
   oilGroupOf,
   oilGroupOptions,
   sortForCategory,
@@ -28,6 +30,11 @@ import {
   OIL_CATEGORY,
   USED_TIRE_CATEGORY,
 } from "@/constants/categories";
+import {
+  collapseServiceFamilies,
+  familyPriceRange,
+  isFamilyCard,
+} from "@/utils/serviceFamilies";
 
 // จำผลค้นล่าสุดไว้นอกคอมโพเนนต์ กลับเข้าหน้าคลังจะได้มีของโชว์ตั้งแต่เฟรมแรก
 const inventoryCache = new Map();
@@ -60,6 +67,9 @@ const InventoryBrowser = ({
   incremental = false,
   // การ์ดเรียงเป็นตารางบนจอคอม (หน้าคลัง) ไดอะล็อกแคบอยู่แล้วจึงไม่ใช้
   grid = false,
+  // ตอนเลือกลงบิล บริการหลายแบบ (ปะยาง ค่าแรง ...) รวมเป็นการ์ดหลักใบเดียว กดแล้วเลือกแบบ
+  // ค้นหาหรือเลือกตัวกรองประเภทคือตั้งใจหาแบบนั้นอยู่ โชว์ทุกแบบเป็นการ์ดตามเดิม
+  groupServices = false,
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [localCategory, setLocalCategory] = useState("ทั้งหมด");
@@ -267,13 +277,15 @@ const InventoryBrowser = ({
 
   const partTypeOptions = useMemo(() => {
     if (!hasTypeFilter(activeCategory)) return [];
+    // บริการไม่อยู่ในรายการอะไหล่ ตัวเลือกจึงมาจากกลุ่มของบริการที่โหลดมา เรียงตามหัวข้อในรายการ
+    if (activeCategory === SERVICE_GROUP) return serviceTypeOptions(inventory);
     const types = partsList
       .filter((p) => p?.category?.name === activeCategory)
       .map((p) => typeOf(activeCategory, p));
 
     // เรียงตามตัวอักษรให้ตรงกับหัวข้อในรายการ
     return Array.from(new Set(types)).sort(compareTypeNames);
-  }, [partsList, activeCategory]);
+  }, [partsList, activeCategory, inventory]);
 
   const oilSizeOptions = useMemo(() => oilGroupOptions(partsList), [partsList]);
 
@@ -356,8 +368,14 @@ const InventoryBrowser = ({
         ? filteredByPartType.filter((item) => oilGroupOf(item) === oilSize)
         : filteredByPartType;
 
-    return sortForCategory(activeCategory, filteredByOilSize);
+    const sorted = sortForCategory(activeCategory, filteredByOilSize);
+    // เรียงซ้ำหลังรวม การ์ดหลักจะได้อยู่ตามลำดับของตัวพื้นฐาน ไม่ไปกองท้ายแบบหัวข้อกลุ่มในหน้าสต็อก
+    return groupServices && !search && !partType
+      ? sortForCategory(activeCategory, collapseServiceFamilies(sorted))
+      : sorted;
   }, [
+    groupServices,
+    search,
     inventory,
     hasVehicleFilter,
     onlyMatchingVehicle,
@@ -496,6 +514,14 @@ const InventoryBrowser = ({
           category={item.category?.name}
           soldPriceRange={item.soldPriceRange}
           oilSource={item.oilSource}
+          variants={
+            isFamilyCard(item)
+              ? {
+                  count: item.members.length,
+                  range: familyPriceRange(item.members),
+                }
+              : null
+          }
           {...cardProps}
         />
       </div>

@@ -34,6 +34,11 @@ const ItemInfoSections = ({
       {!isService && item.partNumber && (
         <InfoRow label="รหัสอะไหล่:">{item.partNumber}</InfoRow>
       )}
+      {!isService && item.oemNumbers?.length > 0 && (
+        <InfoRow label="รหัสอะไหล่แท้:">
+          {item.oemNumbers.map(({ number }) => number).join(", ")}
+        </InfoRow>
+      )}
       <InfoRow label="หมวดหมู่:">{item.category?.name}</InfoRow>
       {/* ช่วงล่างบอกทุกตัว หมวดอื่นบอกเฉพาะตัวที่แยกซ้าย-ขวา */}
       {(item.category?.name === "ช่วงล่าง" || isPerSide(item.attributes)) && (

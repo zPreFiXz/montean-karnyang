@@ -25,8 +25,16 @@ exports.updateServiceOrder = async (req, res) => {
 };
 
 exports.createService = async (req, res) => {
-  const { name, price, description, unit, perSide, image, categoryId } =
-    req.body;
+  const {
+    name,
+    price,
+    description,
+    unit,
+    perSide,
+    groupName,
+    image,
+    categoryId,
+  } = req.body;
 
   const service = await prisma.service.findUnique({
     where: { name },
@@ -43,6 +51,7 @@ exports.createService = async (req, res) => {
       description: description || null,
       unit: unit || null,
       perSide: !!perSide,
+      groupName: groupName || null,
       publicId: image?.publicId || null,
       secureUrl: image?.secureUrl || null,
       categoryId,
@@ -59,8 +68,16 @@ exports.createService = async (req, res) => {
 exports.updateService = async (req, res) => {
   const { id } = req.params;
 
-  const { name, price, description, unit, perSide, image, categoryId } =
-    req.body;
+  const {
+    name,
+    price,
+    description,
+    unit,
+    perSide,
+    groupName,
+    image,
+    categoryId,
+  } = req.body;
 
   const service = await prisma.service.findUnique({
     where: { name },
@@ -95,6 +112,7 @@ exports.updateService = async (req, res) => {
         description: description || null,
         unit: unit || null,
         perSide: !!perSide,
+        groupName: groupName || null,
         // ไม่ส่งรูปมา = ไม่แตะรูปเดิม ส่งค่าว่างมา = ลบรูป (เหมือน updatePart)
         ...(image !== undefined
           ? {

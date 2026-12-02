@@ -2,7 +2,11 @@ const prisma = require("../config/prisma");
 const createError = require("../utils/createError");
 const { buildOrganizationBillHtml } = require("../utils/receiptHtml");
 const { printReceipt } = require("../utils/printReceipt");
-const { peekBillingNo, issueBillingNo } = require("../utils/documentNumber");
+const {
+  peekBillingNo,
+  issueBillingNo,
+  findBillingNote,
+} = require("../utils/documentNumber");
 const { buildPartItemName } = require("../utils/repairItemName");
 
 // กันชื่อเดียวกันถูกพิมพ์ต่างกันจนกลายเป็นคนละราย (ระบบจับคู่ด้วยชื่อเมื่อไม่มีเบอร์ ดู utils/repairCustomer.js)
@@ -241,7 +245,8 @@ exports.listOrganizationRepairs = async (req, res) => {
               category: { select: { name: true } },
             },
           },
-          service: { select: { name: true } },
+          // หน่วยของบริการใช้ในใบวางบิลแบบแสดงรายการอะไหล่ (ดู billItemRows)
+          service: { select: { name: true, unit: true } },
         },
       },
     },
@@ -249,16 +254,28 @@ exports.listOrganizationRepairs = async (req, res) => {
   });
 
   // ร้านค้าเราไปรับอะไหล่จากเขาด้วย ส่งรายการที่ยังไม่หักกลบมาคู่กับบิลเครดิต
+  // ประวัติรายเดือน (all) ส่งที่หักกลบแล้วมาด้วย ใช้ประกอบใบวางบิลเก่าของเดือนที่ชำระครบ (มี settledAt)
   const purchases =
-    customer.organizationType === "SHOP"
-      ? await findOpenPurchases(customer.id)
-      : [];
+    customer.organizationType !== "SHOP"
+      ? []
+      : scope === "all"
+        ? await prisma.shopPurchase.findMany({
+            where: { customerId: customer.id },
+            orderBy: [{ takenAt: "asc" }, { id: "asc" }],
+          })
+        : await findOpenPurchases(customer.id);
 
   res.json({ customer, repairs, purchases });
 };
 
 // อะไหล่ที่รับจากร้านค้าที่ยังไม่หักกลบ เก่าสุดก่อนแบบเดียวกับบิล
 // month (2026-09) = เฉพาะที่รับในเดือนนั้น
+const findSettledPurchases = (customerId, monthRange) =>
+  prisma.shopPurchase.findMany({
+    where: { customerId, settledAt: { not: null }, takenAt: monthRange },
+    orderBy: [{ takenAt: "asc" }, { id: "asc" }],
+  });
+
 const findOpenPurchases = (customerId, monthRange = null) =>
   prisma.shopPurchase.findMany({
     where: {
@@ -448,7 +465,9 @@ exports.settleShopPurchases = async (req, res) => {
 };
 
 // ใช้ร่วมกันระหว่างหน้าตัวอย่างกับตอนพิมพ์ ชุดบิลจะได้ตรงกัน
-const findBillRepairs = async (id, month) => {
+// reprint = ใบวางบิลเก่าของเดือนที่ชำระครบแล้ว บิลที่เคยลงเครดิต (มีใบส่งของ) ทั้งที่จ่ายแล้วและยังค้าง
+// กับอะไหล่ที่หักกลบไปแล้วของเดือนนั้น ประกอบใหม่จากข้อมูลตอนนี้ (ไม่ได้เก็บชุดที่พิมพ์ไว้)
+const findBillRepairs = async (id, month, { reprint = false } = {}) => {
   // ใบวางบิลคือเอกสารเรียกเก็บเงิน มีเฉพาะบิลเครดิตที่ยังไม่จ่ายเสมอ
   // month (2026-09) = เฉพาะของเดือนนั้น ไม่ส่ง = ทุกเดือน
   const monthKey = String(month || "");
@@ -484,7 +503,9 @@ const findBillRepairs = async (id, month) => {
   const repairs = await prisma.repair.findMany({
     where: {
       customerId: Number(id),
-      status: "CREDIT",
+      ...(reprint && isMonthly
+        ? { status: { in: ["CREDIT", "PAID"] }, deliveryNo: { not: null } }
+        : { status: "CREDIT" }),
       ...(isMonthly ? { createdAt: monthRange } : {}),
     },
     select: {
@@ -504,6 +525,18 @@ const findBillRepairs = async (id, month) => {
           vehicleModel: { select: { brand: true, model: true } },
         },
       },
+      // ใบวางบิลแบบแสดงรายการอะไหล่ (ดู billItemRows)
+      repairItems: {
+        select: {
+          itemName: true,
+          quantity: true,
+          unitPrice: true,
+          itemUnit: true,
+          part: { select: { unit: true } },
+          service: { select: { name: true, unit: true } },
+        },
+        orderBy: { id: "asc" },
+      },
     },
     orderBy: { id: "asc" },
   });
@@ -520,9 +553,11 @@ const findBillRepairs = async (id, month) => {
   );
 
   const purchases =
-    customer.organizationType === "SHOP"
-      ? await findOpenPurchases(customer.id, monthRange)
-      : [];
+    customer.organizationType !== "SHOP"
+      ? []
+      : reprint && isMonthly
+        ? await findSettledPurchases(customer.id, monthRange)
+        : await findOpenPurchases(customer.id, monthRange);
 
   if (repairs.length === 0 && purchases.length === 0) {
     createError(400, "ไม่มีบิลเครดิตให้พิมพ์");
@@ -543,30 +578,37 @@ exports.peekOrganizationBillNo = async (req, res) => {
   const { customer, repairs, purchases } = await findBillRepairs(
     req.params.id,
     req.query.month,
+    { reprint: req.query.reprint === "1" },
   );
-  const number = await peekBillingNo(
-    prisma,
-    customer.id,
-    billingIdsOf(repairs, purchases),
-  );
-  res.json({ number });
+  const ids = billingIdsOf(repairs, purchases);
+  const number = await peekBillingNo(prisma, customer.id, ids);
+  // ใบเก่าลงวันที่ที่ออกครั้งแรก ไม่ใช่วันที่เปิดดู
+  const note = await findBillingNote(prisma, customer.id, ids);
+  res.json({ number, issuedAt: note?.createdAt ?? null });
 };
 
 exports.printOrganizationBill = async (req, res) => {
   const { customer, repairs, purchases } = await findBillRepairs(
     req.params.id,
     req.body?.month,
+    { reprint: req.body?.reprint === true },
   );
-  const billingNo = await issueBillingNo(
-    prisma,
-    customer.id,
-    billingIdsOf(repairs, purchases),
-  );
+  const ids = billingIdsOf(repairs, purchases);
+  const reprint = req.body?.reprint === true;
+  // ใบเก่าที่เคยออกแล้วลงวันที่เดิม ชุดที่ไม่เคยพิมพ์ (บิลเปลี่ยนไปหลังพิมพ์) ได้เลขใหม่วันนี้
+  const note = reprint ? await findBillingNote(prisma, customer.id, ids) : null;
+  const billingNo = await issueBillingNo(prisma, customer.id, ids);
   const html = buildOrganizationBillHtml(
     customer,
     repairs,
     billingNo,
     purchases,
+    {
+      itemized: req.body?.itemized === true,
+      billedAt: note?.createdAt,
+      // ชำระครบแล้ว ไม่มี QR รับเงิน
+      paid: reprint,
+    },
   );
 
   await printReceipt(html, `org-${customer.id}`);

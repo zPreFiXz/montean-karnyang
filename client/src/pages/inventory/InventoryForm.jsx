@@ -3,17 +3,23 @@ import FormInput from "@/components/forms/FormInput";
 import OilKitFields from "@/components/forms/OilKitFields";
 import ServiceFields from "@/components/forms/ServiceFields";
 import StockFields from "@/components/forms/StockFields";
+import OemNumberInput from "@/components/forms/OemNumberInput";
 import TireSizeFields from "@/components/forms/TireSizeFields";
 import { useForm } from "react-hook-form";
 import FormButton from "@/components/forms/FormButton";
-import { createPart, listPartHints, updatePart } from "@/api/part";
+import {
+  checkPartNumber,
+  createPart,
+  listPartHints,
+  updatePart,
+} from "@/api/part";
 import PartNameInput from "@/components/forms/PartNameInput";
 import { brandOptionsOf } from "@/utils/partHints";
 import { createService, updateService } from "@/api/service";
 import { toast } from "sonner";
 import { firstErrorMessage } from "@/utils/formErrors";
 import { focusTopmostInvalid } from "@/utils/focusInvalidField";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listCategories } from "@/api/category";
 import ComboBox from "@/components/ui/ComboBox";
 import FormUploadImage from "@/components/forms/FormUploadImage";
@@ -64,6 +70,7 @@ const InventoryForm = () => {
     formState,
     trigger,
     clearErrors,
+    setError,
   } = useForm({
     resolver: zodResolver(partServiceSchema),
     mode: "onChange",
@@ -76,6 +83,8 @@ const InventoryForm = () => {
   const [searchParams] = useSearchParams();
   const type = searchParams.get("type");
   const presetCategory = searchParams.get("category");
+  // เพิ่มรายการจากหน้าต่างของกลุ่มบริการ เลือกกลุ่มนั้นไว้ให้
+  const presetGroup = searchParams.get("group");
   const [category, setCategory] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(isEdit);
@@ -139,6 +148,7 @@ const InventoryForm = () => {
         setValue("categoryId", preset.id);
         setValue("categoryKind", getCategoryKind(preset.name));
         if (isTireCategoryName(preset.name)) setValue("unit", TIRE_UNIT);
+        if (presetGroup) setValue("groupName", presetGroup);
       }
     } catch (error) {
       toastError(error);
@@ -304,7 +314,50 @@ const InventoryForm = () => {
   const canHaveImage =
     !isServiceCategory() || canHaveServiceImage(watch("name"));
 
+  // รหัสซ้ำขึ้นแดงใต้ช่องเลย ไม่ต้องรอกดบันทึกแล้วเจอข้อความจากเซิร์ฟเวอร์ เช็กหลังหยุดพิมพ์ครู่หนึ่ง
+  const watchedPartNumber = watch("partNumber");
+  const duplicateMessageRef = useRef("");
+  useEffect(() => {
+    const partNumber = String(watchedPartNumber || "").trim();
+    duplicateMessageRef.current = "";
+    if (!partNumber || isServiceCategory()) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await checkPartNumber(
+          partNumber,
+          isEdit ? Number(id) : null,
+        );
+        const part = res.data?.part;
+        if (cancelled || !part) return;
+        const name = [part.brand, part.name].filter(Boolean).join(" ");
+        duplicateMessageRef.current = `รหัสนี้ซ้ำกับ ${name}`;
+        setError("partNumber", {
+          type: "duplicate",
+          message: duplicateMessageRef.current,
+        });
+      } catch {
+        // เช็กไม่ได้ก็แค่ไม่เตือนล่วงหน้า กดบันทึกแล้วเซิร์ฟเวอร์ยังปฏิเสธรหัสซ้ำอยู่ดี
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // ฟังก์ชันหมวดหมู่สร้างใหม่ทุกเรนเดอร์ ดูจากรหัสที่พิมพ์กับหมวดที่เลือกแทน
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watchedPartNumber, selectedCategoryName]);
+
   const onSubmit = async (data) => {
+    // ตัวตรวจในฟอร์มลบข้อความนี้ทุกครั้งที่กดบันทึก จึงต้องกันซ้ำที่นี่ (เซิร์ฟเวอร์ก็ปฏิเสธอีกชั้น)
+    if (duplicateMessageRef.current && !isServiceCategory()) {
+      setError(
+        "partNumber",
+        { type: "duplicate", message: duplicateMessageRef.current },
+        { shouldFocus: true },
+      );
+      return;
+    }
     setIsSubmitting(true);
     // รูปที่เพิ่งอัปโหลดในรอบนี้ บันทึกไม่ผ่านต้องลบทิ้ง ไม่งั้นค้างใน Cloudinary
     let uploadedPublicId = null;
@@ -511,6 +564,12 @@ const InventoryForm = () => {
                       : "เช่น VVL-STTCMR5W30"
                   }
                   color="subtle-dark"
+                  errors={errors}
+                />
+
+                <OemNumberInput
+                  control={control}
+                  register={register}
                   errors={errors}
                 />
 

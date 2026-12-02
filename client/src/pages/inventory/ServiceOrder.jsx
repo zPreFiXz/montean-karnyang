@@ -5,6 +5,7 @@ import PageSpinner from "@/components/ui/PageSpinner";
 import { listInventory } from "@/api/inventory";
 import { updateServiceOrder } from "@/api/service";
 import { isNoCategoryItem, sortServices } from "@/constants/services";
+import { collapseServiceFamilies, isFamilyCard } from "@/utils/serviceFamilies";
 import { SERVICE_CATEGORY } from "@/constants/categories";
 import { toastError } from "@/utils/handleError";
 import { withViewTransition } from "@/utils/viewTransition";
@@ -17,10 +18,13 @@ const ServiceOrder = () => {
     listInventory(SERVICE_CATEGORY, null)
       .then((res) =>
         // อะไหล่อื่นๆ ส่วนลด เทิร์นยางเก่า อยู่กลุ่มไม่มีหมวดหมู่ ไม่ได้อยู่ในรายการบริการ
+        // บริการหลายแบบเรียงเฉพาะการ์ดหลัก แบบในกลุ่มย้ายตามไปด้วยกัน (ลำดับในกลุ่มดูที่หน้าต่างของกลุ่ม)
         setServices(
-          sortServices(
-            (res.data || []).filter(
-              (item) => item.type === "service" && !isNoCategoryItem(item),
+          collapseServiceFamilies(
+            sortServices(
+              (res.data || []).filter(
+                (item) => item.type === "service" && !isNoCategoryItem(item),
+              ),
             ),
           ),
         ),
@@ -40,7 +44,11 @@ const ServiceOrder = () => {
     // อัปเดตหน้าจอทันทีไม่ต้องรอเซิร์ฟเวอร์ ไม่งั้นกดเลื่อนรัวๆ จะกระตุก
     withViewTransition(() => setServices(reordered));
     try {
-      await updateServiceOrder(reordered.map((service) => service.id));
+      await updateServiceOrder(
+        reordered.flatMap((row) =>
+          isFamilyCard(row) ? row.members.map((item) => item.id) : [row.id],
+        ),
+      );
     } catch (error) {
       toastError(error);
     }
@@ -95,11 +103,20 @@ const ServiceOrder = () => {
                   {services.map((service, index) => (
                     <div
                       key={service.id}
-                      style={{ viewTransitionName: `service-${service.id}` }}
+                      style={{
+                        viewTransitionName: isFamilyCard(service)
+                          ? `service-family-${service.members[0].id}`
+                          : `service-${service.id}`,
+                      }}
                       className="flex items-center justify-between gap-3 rounded-md bg-gray-50 p-2"
                     >
                       <p className="text-normal min-w-0 truncate pl-1 text-lg font-medium md:text-xl">
                         {service.name}
+                        {isFamilyCard(service) && (
+                          <span className="text-subtle-light ml-1.5 text-base md:text-lg">
+                            ({service.members.length} รายการ)
+                          </span>
+                        )}
                       </p>
                       <div className="flex shrink-0 gap-1">
                         <button

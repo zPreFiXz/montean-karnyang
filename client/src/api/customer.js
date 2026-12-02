@@ -25,17 +25,26 @@ export const listOrganizationRepairs = async (id, scope) => {
 };
 
 // เลขใบวางบิลที่จะได้ถ้าพิมพ์ตอนนี้ (ชุดบิลเดิมได้เลขเดิม) ไว้แสดงในหน้าตัวอย่าง
-export const peekOrganizationBillNo = async (id, month) => {
+// reprint = ใบวางบิลเก่าของเดือนที่ชำระครบแล้ว (ดู findBillRepairs)
+export const peekOrganizationBillNo = async (id, month, reprint = false) => {
   return await apiClient.get(`/customers/organizations/${id}/billing-no`, {
-    params: month ? { month } : {},
+    params: { ...(month ? { month } : {}), ...(reprint ? { reprint: 1 } : {}) },
   });
 };
 
 // พิมพ์ใบวางบิล: ใบสรุปยอดค้างหนึ่งแผ่น ตามด้วยใบเสร็จของแต่ละบิล
 // ส่ง month (เช่น 2026-09) มาเมื่อพิมพ์ของเดือนนั้น ไม่ส่ง = บิลที่ยังค้างชำระทั้งหมด
-export const printOrganizationBill = async (id, month) => {
+// itemized = แสดงรายการอะไหล่แทนแถวละบิล
+export const printOrganizationBill = async (
+  id,
+  month,
+  itemized = false,
+  reprint = false,
+) => {
   return await apiClient.post(`/customers/organizations/${id}/print`, {
     ...(month ? { month } : {}),
+    itemized,
+    reprint,
   });
 };
 

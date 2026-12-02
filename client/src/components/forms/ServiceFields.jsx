@@ -17,7 +17,7 @@ const ServiceFields = ({
   setSelectedImage,
   publicId,
 }) => {
-  const { serviceUnitOptions } = useUnitOptions();
+  const { serviceUnitOptions, serviceGroupOptions } = useUnitOptions();
 
   return (
     <div className="mb-4">
@@ -38,6 +38,28 @@ const ServiceFields = ({
         color="subtle-dark"
         errors={errors}
       />
+
+      {/* บริการหลายรายการที่อยู่กลุ่มเดียวกัน ตอนลงบิลและในหน้าสต็อกรวมเป็นการ์ดหลักใบเดียว */}
+      <div className="mt-4 px-5">
+        <ComboBox
+          label="กลุ่ม"
+          color="text-subtle-dark"
+          labelClass="text-xl"
+          options={serviceGroupOptions}
+          value={watch("groupName") || ""}
+          onChange={(value) =>
+            setValue("groupName", value, {
+              shouldValidate: true,
+              shouldDirty: true,
+            })
+          }
+          creatable
+          createLabel={(text) => `เพิ่มกลุ่ม "${text}"`}
+          customClass="text-lg md:text-xl"
+          errors={errors}
+          name="groupName"
+        />
+      </div>
 
       <div className="my-4 px-5">
         <ComboBox

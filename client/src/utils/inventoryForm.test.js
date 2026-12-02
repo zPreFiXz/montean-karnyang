@@ -51,6 +51,7 @@ describe("แปลงรายการในคลังเป็นค่า�
       name: "ตั้งลูกปืนล้อ",
       price: 300,
       unit: "",
+      groupName: "",
       suspensionType: "per-side",
     });
   });
@@ -136,6 +137,24 @@ describe("แปลงค่าในฟอร์มเป็นข้อมู�
       toPartPayload(unlimited, null, { ...kind, isOilKit: true })
         .unlimitedStock,
     ).toBe(false);
+  });
+
+  it("รหัสแท้: ตัดช่องว่างและแถวว่างทิ้ง ไม่กรอกส่งเป็นรายการว่าง", () => {
+    expect(
+      toPartPayload(
+        {
+          ...data,
+          oemNumbers: [
+            { number: " 48068-0K040 " },
+            { number: "" },
+            { number: "B-2" },
+          ],
+        },
+        null,
+        kind,
+      ).oemNumbers,
+    ).toEqual(["48068-0K040", "B-2"]);
+    expect(toPartPayload(data, null, kind).oemNumbers).toEqual([]);
   });
 
   it("บริการ: หน่วยว่างไม่ส่ง", () => {

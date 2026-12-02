@@ -36,8 +36,11 @@ const CreditSummaryPaper = ({
   hasPurchases = false,
   docNo,
   isLastPage = true,
+  // ใบเก่าของเดือนที่ชำระครบ ลงวันที่ที่ออกครั้งแรกและไม่มี QR รับเงิน (ตรงกับ buildOrganizationBillHtml)
+  issuedAt = null,
+  paid = false,
 }) => {
-  const billedAt = new Date();
+  const billedAt = issuedAt ? new Date(issuedAt) : new Date();
   // ติดลบ = ร้านเราต้องจ่ายร้านเขา ไม่มี QR รับเงิน
   const net = billTotal - purchaseTotal;
   const cell = "border border-black px-1";
@@ -134,8 +137,31 @@ const CreditSummaryPaper = ({
             </tr>
           </thead>
           <tbody>
-            {entries.map(({ kind, item, index }) =>
-              kind === "bill" ? (
+            {entries.map(({ kind, item, index, row, isFirst }) =>
+              kind === "bill" && row ? (
+                // แถวรายการอะไหล่ของบิล ลำดับ เลขที่ และวันที่ขึ้นแค่แถวแรกของบิล (ต้องตรงกับ receiptHtml.js)
+                <tr key={`bill-${item.id}-${row.key}`}>
+                  <td className={`${cell} text-center`}>
+                    {isFirst ? index + 1 : ""}
+                  </td>
+                  <td className={`${cell} text-center whitespace-nowrap`}>
+                    {isFirst
+                      ? item.deliveryNo || item.receiptNo || item.id
+                      : ""}
+                  </td>
+                  <td className={`${cell} text-center whitespace-nowrap`}>
+                    {isFirst ? billDate(receiptDateOf(item)) : ""}
+                  </td>
+                  <td className={`${cell} py-0.5`}>
+                    {row.lines.map((line, i) => (
+                      <div key={i} className="truncate">
+                        {line}
+                      </div>
+                    ))}
+                  </td>
+                  <td className={`${cell} text-right`}>{money(row.amount)}</td>
+                </tr>
+              ) : kind === "bill" ? (
                 <tr key={`bill-${item.id}`}>
                   <td className={`${cell} text-center`}>{index + 1}</td>
                   {/* บิลเครดิตอ้างเลขใบส่งของที่ลูกค้าเซ็นรับไว้ */}
@@ -243,7 +269,7 @@ const CreditSummaryPaper = ({
       </div>
 
       {/* ลูกค้าจ่ายตามใบวางบิล QR จึงอยู่ที่นี่ ขนาดเท่าใบเสร็จ (ดู .receipt-qr ใน index.css) */}
-      {isLastPage && net > 0 && (
+      {isLastPage && net > 0 && !paid && (
         <div className="receipt-qr-area">
           <div className="receipt-qr">
             <img

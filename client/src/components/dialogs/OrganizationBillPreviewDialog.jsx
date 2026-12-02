@@ -20,6 +20,16 @@ import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
 import { billSheets, byDeliveryNo, purchaseTotalOf } from "@/utils/receipt";
 
+// แสดงรายการอะไหล่หรือแถวละบิล จำแยกตามลูกค้าในเครื่องนี้ ร้านที่ต้องการแบบเต็มไม่ต้องเปิดทุกครั้ง
+const ITEMIZED_KEY = (customerId) => `org-bill-itemized-${customerId}`;
+const loadItemized = (customerId) => {
+  try {
+    return localStorage.getItem(ITEMIZED_KEY(customerId)) === "1";
+  } catch {
+    return false;
+  }
+};
+
 const OrganizationBillPreviewDialog = ({
   customer,
   repairs,
@@ -27,35 +37,63 @@ const OrganizationBillPreviewDialog = ({
   purchases = [],
   // พิมพ์ของเดือนไหน (เช่น 2026-09) ไม่ส่งมา = บิลที่ยังค้างชำระทั้งหมด
   month,
+  // ใบวางบิลเก่าของเดือนที่ชำระครบแล้ว (เซิร์ฟเวอร์ประกอบชุดเดียวกันจากบิลที่เคยลงเครดิต)
+  reprint = false,
   open,
   onOpenChange,
 }) => {
   const [isPrinting, setIsPrinting] = useState(false);
   const [billingNo, setBillingNo] = useState("");
+  const [issuedAt, setIssuedAt] = useState(null);
+  const [itemized, setItemized] = useState(false);
+
+  useEffect(() => {
+    if (open && customer?.id) setItemized(loadItemized(customer.id));
+  }, [open, customer?.id]);
+
+  const toggleItemized = () => {
+    const next = !itemized;
+    setItemized(next);
+    try {
+      localStorage.setItem(ITEMIZED_KEY(customer.id), next ? "1" : "0");
+    } catch {
+      // เก็บไม่ได้ก็แค่ไม่จำ เปิดครั้งหน้าเริ่มแบบแถวละบิล
+    }
+  };
 
   // ถามเลขทุกครั้งที่เปิด เพราะชุดบิลอาจเปลี่ยนไปแล้ว
   useEffect(() => {
     if (!open || !customer?.id) return;
     let isCurrent = true;
     setBillingNo("");
-    peekOrganizationBillNo(customer.id, month)
-      .then((res) => isCurrent && setBillingNo(res.data?.number || ""))
+    setIssuedAt(null);
+    peekOrganizationBillNo(customer.id, month, reprint)
+      .then((res) => {
+        if (!isCurrent) return;
+        setBillingNo(res.data?.number || "");
+        // ใบเก่าลงวันที่ที่ออกครั้งแรก ใบที่ยังไม่เคยพิมพ์ลงวันที่วันนี้
+        setIssuedAt(reprint ? res.data?.issuedAt || null : null);
+      })
       .catch(() => {});
     return () => {
       isCurrent = false;
     };
-  }, [open, customer?.id, month]);
+  }, [open, customer?.id, month, reprint]);
 
   const { contentRef, paperRef, scale, isMeasured } = usePaperFit({
     open,
-    chromeEstimate: 140,
+    chromeEstimate: 175,
   });
 
   if (!customer || (!repairs?.length && !purchases.length)) return null;
 
   // เรียงตามเลขใบส่งของ ให้ตรงกับใบที่พิมพ์
   const ordered = [...(repairs || [])].sort(byDeliveryNo);
-  const pages = billSheets(ordered, purchases);
+  // บิลรถแสดงแบบเดิมเสมอ (ดู billSheets) ร้านที่มีแต่บิลรถจึงไม่ต้องมีสวิตช์
+  const canItemize = ordered.some(
+    (repair) => !repair.vehicle && repair.repairItems?.length > 0,
+  );
+  const pages = billSheets(ordered, purchases, { itemized });
   const billTotal = ordered.reduce(
     (sum, repair) => sum + Number(repair.totalPrice || 0),
     0,
@@ -68,7 +106,7 @@ const OrganizationBillPreviewDialog = ({
     try {
       setIsPrinting(true);
       const res = await withMinDuration(() =>
-        printOrganizationBill(customer.id, month),
+        printOrganizationBill(customer.id, month, itemized, reprint),
       );
       toast.success(res.data?.message || "สั่งพิมพ์ใบวางบิลแล้ว");
     } catch (error) {
@@ -108,6 +146,38 @@ const OrganizationBillPreviewDialog = ({
           </button>
         </div>
 
+        {/* สวิตช์แบบเดียวกับหน้าตัวอย่างใบเสร็จ (แสดงข้อมูลลูกค้า) */}
+        {canItemize && (
+          <div className="receipt-chrome mx-4 mb-2 flex justify-center">
+            <button
+              type="button"
+              onClick={toggleItemized}
+              role="switch"
+              aria-checked={itemized}
+              className="font-athiti flex cursor-pointer items-center gap-2"
+            >
+              <span
+                className={`flex h-5.5 w-9.5 shrink-0 items-center rounded-full p-[3px] transition-colors duration-300 ${
+                  itemized ? "bg-primary" : "bg-gray-300"
+                }`}
+              >
+                <span
+                  className={`bg-surface h-4 w-4 rounded-full transition-transform duration-300 ${
+                    itemized ? "translate-x-4" : "translate-x-0"
+                  }`}
+                />
+              </span>
+              <span
+                className={`text-lg font-medium md:text-xl ${
+                  itemized ? "text-primary" : "text-subtle-dark"
+                }`}
+              >
+                แสดงรายการอะไหล่
+              </span>
+            </button>
+          </div>
+        )}
+
         <div
           style={{ height: PAPER_HEIGHT_MM * MM * scale }}
           className="mx-5 mb-2 min-h-0 shrink overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]"
@@ -140,6 +210,8 @@ const OrganizationBillPreviewDialog = ({
                         : billingNo
                     }
                     isLastPage={pageIndex === pages.length - 1}
+                    issuedAt={issuedAt}
+                    paid={reprint}
                   />
                 </div>
               </div>

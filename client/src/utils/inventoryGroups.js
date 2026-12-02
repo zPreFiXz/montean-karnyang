@@ -2,7 +2,9 @@ import {
   sortServices,
   isNoCategoryItem,
   NO_CATEGORY_ORDER,
+  serviceFamilyOf,
 } from "@/constants/services";
+import { familiesOf, sortFamilyMembers } from "@/utils/serviceFamilies";
 import { getPartType } from "@/utils/suspension";
 import { oilSizeOf } from "@/utils/oil";
 import { OIL_CATEGORY, USED_TIRE_CATEGORY } from "@/constants/categories";
@@ -91,9 +93,36 @@ const AUTO_RULE = {
   hideSingleGroup: true,
 };
 
+// บริการที่ตั้งกลุ่มไว้ (ค่าแรง ปะยาง ...) แยกหัวข้อตามกลุ่มต่อท้ายบริการอื่น ตอนค้นหาหรือกรองประเภท
+// การ์ดหลักของกลุ่มไม่ใช่สมาชิก จึงอยู่หัวข้อบริการ
+export const SERVICE_GROUP = "บริการ";
+export const serviceTypeOptions = (items) => [
+  SERVICE_GROUP,
+  ...familiesOf(sortServices(items)),
+];
+const serviceGroupOf = (item) => serviceFamilyOf(item) || SERVICE_GROUP;
+const byServiceGroup = (items) => {
+  const sorted = sortServices(items);
+  return [
+    sorted.filter((item) => !serviceFamilyOf(item)),
+    ...familiesOf(sorted).map((name) =>
+      sortFamilyMembers(
+        name,
+        sorted.filter((item) => serviceFamilyOf(item) === name),
+      ),
+    ),
+  ].flat();
+};
+
 // sort = ลำดับในหมวด, groupOf = หัวข้อย่อย, sortInAll = ใช้ลำดับนี้ตอนดูทั้งหมดด้วย
 const CATEGORY_RULES = {
-  บริการ: { sort: sortServices, sortInAll: true },
+  บริการ: {
+    sort: byServiceGroup,
+    groupOf: serviceGroupOf,
+    typeFilter: true,
+    sortInAll: true,
+    hideSingleGroup: true,
+  },
   ช่วงล่าง: {
     sort: byTypeThenName(suspensionTypeOf),
     groupOf: suspensionTypeOf,
@@ -141,8 +170,12 @@ export const groupInventory = (category, items, categoryOrder = []) => {
   }
   if (category !== ALL_CATEGORIES) return null;
 
+  const families = familiesOf(sortServices(items));
   const rank = (name) => {
-    if (name === NO_CATEGORY_GROUP) return rank("บริการ") - 0.5;
+    if (name === NO_CATEGORY_GROUP) return rank(SERVICE_GROUP) - 0.5;
+    if (families.includes(name)) {
+      return rank(SERVICE_GROUP) + (families.indexOf(name) + 1) / 1000;
+    }
     const i = categoryOrder.indexOf(name);
     return i === -1 ? categoryOrder.length : i;
   };
@@ -153,12 +186,15 @@ export const groupInventory = (category, items, categoryOrder = []) => {
           NO_CATEGORY_ORDER.indexOf(a.name) - NO_CATEGORY_ORDER.indexOf(b.name),
       );
     }
+    if (families.includes(name)) return sortFamilyMembers(name, list);
     const rule = ruleOf(name);
     return rule?.sortInAll ? rule.sort(list) : list;
   };
 
   return groupBy(items, (item) =>
-    isNoCategoryItem(item) ? NO_CATEGORY_GROUP : item.category?.name || "อื่นๆ",
+    isNoCategoryItem(item)
+      ? NO_CATEGORY_GROUP
+      : serviceFamilyOf(item) || item.category?.name || "อื่นๆ",
   )
     .map(({ name, items: list }) => ({ name, items: sortGroup(name, list) }))
     .sort((a, b) => rank(a.name) - rank(b.name));

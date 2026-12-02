@@ -151,8 +151,11 @@ const PartLabelDialog = ({ part, open, onOpenChange, onCostSaved }) => {
 
   const storedCost =
     part?.costPrice != null ? Math.round(Number(part.costPrice)) : null;
-  const isCostDifferent = costText !== "" && Number(costText) !== storedCost;
-  const canSaveCost = isAdmin && isCostDifferent;
+  // เตือนและให้บันทึกเฉพาะราคาต้นทุนที่สูงขึ้น (ของขึ้นราคา) ใส่ต่ำกว่าเดิมมักเป็นราคาเก่าในฉลาก ไม่ต้องรบกวน
+  // ยังไม่มีราคาต้นทุนในสต็อก นับว่าสูงขึ้น จะได้บันทึกครั้งแรกได้
+  const isCostHigher =
+    costText !== "" && (storedCost == null || Number(costText) > storedCost);
+  const canSaveCost = isAdmin && isCostHigher;
 
   const handlePrint = async () => {
     if (isPrinting) return;
@@ -205,10 +208,11 @@ const PartLabelDialog = ({ part, open, onOpenChange, onCostSaved }) => {
 
         {/* หน้าตาแบบหน้าต่างแก้ไขอื่น (DepositDialog): รูปตัวอย่างบอกชื่ออะไหล่อยู่แล้ว ตัวเลือกอยู่ในกล่องเทา */}
         <div className="font-athiti flex flex-1 flex-col overflow-y-auto px-5">
-          {/* กรอบสัดส่วนเท่าสติกเกอร์จริง สูงคงที่ทุกขนาด สลับขนาดแล้วหน้าต่างไม่ยืดหด รูปยังไม่มาก็ไม่ยืดหดกล่อง
-              shrink-0 เพราะจอเตี้ยเนื้อหาเกินความสูงหน้าต่าง กล่องรูปจะถูกบีบจนหายแทนที่จะเลื่อนดู */}
+          {/* กรอบสัดส่วนเท่าสติกเกอร์จริง สลับขนาดแล้วหน้าต่างไม่ยืดหด รูปยังไม่มาก็ไม่ยืดหดกล่อง
+              ที่ไม่พอ (คำเตือนราคาต้นทุนกับสวิตช์บันทึกโผล่) กล่องย่อเองให้ทุกช่องอยู่ในจอ ไม่ต้องเลื่อนหาสวิตช์
+              min-h กันกล่องถูกบีบจนหาย จอเตี้ยมากที่ย่อสุดแล้วยังไม่พอค่อยเลื่อนดู */}
           <div
-            className={`mx-auto h-42 max-w-full shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white md:h-60 ${sizeInfo.aspect}`}
+            className={`mx-auto h-42 min-h-20 max-w-full shrink overflow-hidden rounded-lg border border-gray-200 bg-white transition-[height] md:h-60 ${sizeInfo.aspect}`}
           >
             {preview ? (
               <img
@@ -372,7 +376,7 @@ const PartLabelDialog = ({ part, open, onOpenChange, onCostSaved }) => {
                 className="mt-1.5"
                 messages={[missing.cost && "กรุณากรอกราคาต้นทุน"]}
               />
-              {isCostDifferent && (
+              {isCostHigher && (
                 <p className="text-status-progress mt-2 flex items-start gap-1.5 text-base font-medium md:text-lg">
                   <AlertTriangle className="mt-1 h-4 w-4 shrink-0" />
                   {storedCost == null

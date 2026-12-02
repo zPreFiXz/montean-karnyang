@@ -10,6 +10,7 @@ import {
   billPages,
   billPageHeight,
   billSheets,
+  billItemRows,
   BILL_PAGE_LIMITS,
   buildReceiptPages,
   receiptRowName,
@@ -251,6 +252,85 @@ describe("ใบวางบิลร้านค้าที่มีอะไ�
         shapeOf(client),
       );
       expect(client.flat()).toHaveLength(bills + purchases);
+    });
+  }
+});
+
+// ใบวางบิลแบบแสดงรายการอะไหล่ แถวละรายการ ตัวอย่างบนจอต้องแบ่งแผ่นและเขียนแถวเหมือนใบที่พิมพ์
+describe("ใบวางบิลแบบแสดงรายการอะไหล่ตรงกันทั้งสองฝั่ง", () => {
+  const line = (itemName, quantity, unitPrice, extra = {}) => ({
+    itemName,
+    quantity,
+    unitPrice,
+    ...extra,
+  });
+  const bill = (id) => ({
+    id,
+    type: "SALE",
+    deliveryNo: `DN-6911-${String(id).padStart(4, "0")}`,
+    repairItems: [
+      line("555 ลูกหมากปีกนกล่าง D-Max", 1, 650, { part: { unit: "ตัว" } }),
+      // ซ้ายขวาเก็บแยกบรรทัด ชื่อและราคาเดียวกันรวมเป็นแถวเดียว
+      line("555 ลูกหมากปีกนกล่าง D-Max", 1, 650, { part: { unit: "ตัว" } }),
+      ...Array.from({ length: id % 4 }, (_, i) =>
+        line(`น้ำมัน ${i}`, 1.5, 120, { part: { unit: "ลิตร" } }),
+      ),
+      ...(id % 3
+        ? []
+        : [line("ส่วนลด", 1, -50, { service: { name: "ส่วนลด" } })]),
+    ],
+  });
+  const shapeOf = (pages) =>
+    pages.map((page) =>
+      page.map(
+        (e) => `${e.kind}:${e.item.id}:${e.row?.key ?? ""}:${e.isFirst ?? ""}`,
+      ),
+    );
+
+  it("รวมชื่อและราคาเดียวกัน บรรทัดล่างเป็นจำนวน × ราคา", () => {
+    const rows = billItemRows(bill(1));
+    expect(rows.map((r) => r.lines)).toEqual([
+      ["555 ลูกหมากปีกนกล่าง D-Max", "2 ตัว × 650"],
+      ["น้ำมัน 0", "1.5 ลิตร × 120"],
+    ]);
+    expect(rows.map((r) => r.amount)).toEqual([1300, 180]);
+    expect(rows).toEqual(server.billItemRows(bill(1)));
+  });
+
+  it("บิลที่มีรถยังเป็นแถวเดียวแบบเดิม", () => {
+    const withCar = {
+      ...bill(2),
+      vehicle: {
+        licensePlate: { plateNumber: "กข 1234", province: "ศรีสะเกษ" },
+        vehicleModel: { brand: "Toyota", model: "Revo" },
+      },
+    };
+    const [page] = billSheets([bill(1), withCar], [], { itemized: true });
+    expect(page.map((e) => [e.item.id, !!e.row])).toEqual([
+      [1, true],
+      [1, true],
+      [2, false],
+    ]);
+  });
+
+  for (const bills of [1, 5, 12, 30]) {
+    it(`${bills} บิล`, () => {
+      // บิลเลขคู่มีรถ ปนกับบิลขายอะไหล่ที่แตกเป็นรายการ
+      const repairs = Array.from({ length: bills }, (_, i) =>
+        i % 2
+          ? {
+              ...bill(i + 1),
+              vehicle: {
+                licensePlate: { plateNumber: "กข 1234", province: "ศรีสะเกษ" },
+                vehicleModel: { brand: "Toyota", model: "Revo" },
+              },
+            }
+          : bill(i + 1),
+      );
+      const options = { itemized: true };
+      expect(shapeOf(server.billSheets(repairs, [], options))).toEqual(
+        shapeOf(billSheets(repairs, [], options)),
+      );
     });
   }
 });

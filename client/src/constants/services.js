@@ -1,6 +1,13 @@
 // อ้างด้วยชื่อ ไม่ใช่ id เพราะ id ของแต่ละเครื่องไม่ตรงกัน
 export const DEFAULT_LABOR_SERVICE_NAME = "ค่าแรง";
 
+// บริการหลายรายการที่ตั้งกลุ่มเดียวกันไว้ (ช่องกลุ่มในฟอร์มบริการ) ตอนลงบิลรวมเป็นการ์ดหลักใบเดียว
+// กดแล้วเลือกรายการในหน้าต่างของกลุ่ม ค่าแรงตัวกลาง (ชื่อ "ค่าแรง" เฉยๆ) คือแบบกรอกราคาเอง
+export const serviceFamilyOf = (item) =>
+  item?.type === "service" ? String(item.groupName || "").trim() || null : null;
+export const isDefaultLaborItem = (item) =>
+  item?.type === "service" && item.name === DEFAULT_LABOR_SERVICE_NAME;
+
 // อะไหล่ที่ซื้อมาใช้เลย ไม่มีในคลัง ใช้รายการนี้แล้วพิมพ์ชื่อทับ
 export const PART_PLACEHOLDER_SERVICE_NAME = "อะไหล่อื่นๆ";
 

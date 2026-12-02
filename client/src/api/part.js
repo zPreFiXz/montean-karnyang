@@ -20,6 +20,13 @@ export const deletePart = async (id) => {
   return await apiClient.delete(`/parts/${id}`);
 };
 
+// อะไหล่ที่ใช้รหัสนี้อยู่แล้ว { part: { id, brand, name } | null } excludeId = ตัวที่กำลังแก้
+export const checkPartNumber = async (partNumber, excludeId) => {
+  return await apiClient.get("/parts/check-number", {
+    params: { partNumber, ...(excludeId ? { excludeId } : {}) },
+  });
+};
+
 // ยี่ห้อกับชื่อของอะไหล่ในหมวดนี้ ไว้แนะนำตอนกรอกฟอร์ม
 export const listPartHints = async (categoryId) => {
   return await apiClient.get("/parts/hints", { params: { categoryId } });

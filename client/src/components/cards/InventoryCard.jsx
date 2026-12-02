@@ -1,4 +1,9 @@
-import { Wrench, AlertTriangle, TicketPercent } from "lucide-react";
+import {
+  Wrench,
+  AlertTriangle,
+  TicketPercent,
+  ChevronRight,
+} from "lucide-react";
 import {
   formatCurrency,
   formatPriceRange,
@@ -32,6 +37,13 @@ const InventoryCard = ({
   onImageClick,
   // หน้ารายการที่ต้องตรวจสอบ เทียบขั้นต่ำกับจำนวนในบรรทัดเดียวกัน
   showMinStock = false,
+  // การ์ดหลักของบริการหลายแบบ { count, range } บรรทัดรองบอกจำนวนแบบกับช่วงราคา
+  // ไม่มีราคาเดียวจึงมีลูกศรแทน (กฎเดียวกับ CarCard) ช่วงราคายาว ถ้าอยู่ฝั่งขวาชื่อจะถูกตัดกลางคำ
+  variants = null,
+  // ไม่มีราคาให้โชว์ (ค่าแรงกรอกราคาเอง) ใส่ลูกศรแทนตามกฎการ์ด
+  chevron = false,
+  // หน้าต่างกลุ่มบริการไม่มีรูป ชื่อยาวได้เต็มการ์ด
+  hideImage = false,
 }) => {
   const isTire = isTireCategoryName(category);
   // ชุดน้ำมันไม่มีขั้นต่ำของตัวเอง แต่เหลือ 0 ชุดก็ต้องเตือน
@@ -60,46 +72,53 @@ const InventoryCard = ({
   return (
     // ระยะห่างระหว่างการ์ดอยู่บนตัวที่รับคลิก ไม่ใช่ที่นี่ ไม่งั้นช่องว่างจะกดได้ด้วย
     <div className="flex items-center gap-4">
-      <div className="shadow-primary bg-surface flex h-20 w-full items-center justify-between gap-2 rounded-lg px-2">
+      <div
+        // ไม่มีรูปไม่ต้องสูงเท่าช่องรูป สูงตามชื่อ ชื่อสองบรรทัดก็ยังไม่ล้น
+        className={`shadow-primary bg-surface flex w-full items-center justify-between gap-2 rounded-lg ${
+          hideImage ? "min-h-15 px-4 py-3" : "h-20 px-2"
+        }`}
+      >
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <div
-            {...(onImageClick && {
-              role: "button",
-              tabIndex: 0,
-              "aria-label": `ดูรายละเอียด ${name}`,
-              onClick: (e) => {
-                e.stopPropagation();
-                onImageClick();
-              },
-              onKeyDown: (e) => {
-                if (e.key !== "Enter" && e.key !== " ") return;
-                e.preventDefault();
-                e.stopPropagation();
-                onImageClick();
-              },
-            })}
-            className={`shadow-primary bg-surface flex shrink-0 items-center justify-center rounded-lg border border-gray-200 ${
-              onImageClick ? "cursor-zoom-in" : ""
-            }`}
-          >
-            <ItemImage
-              thumbnail
-              src={secureUrl}
-              alt={name}
-              className="h-15 w-15 rounded-lg object-cover"
-              fallback={
-                <div className="text-subtle-light flex h-15 w-15 items-center justify-center">
-                  {isDiscountItem({ name }) ? (
-                    <TicketPercent className="h-9 w-9" />
-                  ) : isService && !isPartLikeItem({ name }) ? (
-                    <Wrench className="h-9 w-9" />
-                  ) : (
-                    <SparePart className="h-10 w-10" />
-                  )}
-                </div>
-              }
-            />
-          </div>
+          {!hideImage && (
+            <div
+              {...(onImageClick && {
+                role: "button",
+                tabIndex: 0,
+                "aria-label": `ดูรายละเอียด ${name}`,
+                onClick: (e) => {
+                  e.stopPropagation();
+                  onImageClick();
+                },
+                onKeyDown: (e) => {
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onImageClick();
+                },
+              })}
+              className={`shadow-primary bg-surface flex shrink-0 items-center justify-center rounded-lg border border-gray-200 ${
+                onImageClick ? "cursor-zoom-in" : ""
+              }`}
+            >
+              <ItemImage
+                thumbnail
+                src={secureUrl}
+                alt={name}
+                className="h-15 w-15 rounded-lg object-cover"
+                fallback={
+                  <div className="text-subtle-light flex h-15 w-15 items-center justify-center">
+                    {isDiscountItem({ name }) ? (
+                      <TicketPercent className="h-9 w-9" />
+                    ) : isService && !isPartLikeItem({ name }) ? (
+                      <Wrench className="h-9 w-9" />
+                    ) : (
+                      <SparePart className="h-10 w-10" />
+                    )}
+                  </div>
+                }
+              />
+            </div>
+          )}
 
           <div className="flex min-w-0 flex-col">
             {renderProductInfo()}
@@ -132,6 +151,13 @@ const InventoryCard = ({
                 </p>
               ))
             )}
+            {variants && (
+              <p className="text-subtle-dark text-base font-semibold md:text-lg">
+                {[`${variants.count} รายการ`, formatPriceRange(variants.range)]
+                  .filter(Boolean)
+                  .join(" | ")}
+              </p>
+            )}
             {soldPriceRange && (
               <p className="text-subtle-dark truncate text-base font-semibold md:text-lg">
                 {`เคยขาย ${formatPriceRange(soldPriceRange)}`}
@@ -140,9 +166,16 @@ const InventoryCard = ({
           </div>
         </div>
 
-        <p className="text-primary shrink-0 text-[22px] font-semibold text-nowrap md:text-2xl">
-          {formatCurrency(Number(sellingPrice))}
-        </p>
+        {variants || chevron ? (
+          // วงกลมเทาแบบลูกศรใน CarCard
+          <div className="text-subtle-light flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100">
+            <ChevronRight />
+          </div>
+        ) : (
+          <p className="text-primary shrink-0 text-[22px] font-semibold text-nowrap md:text-2xl">
+            {formatCurrency(Number(sellingPrice))}
+          </p>
+        )}
       </div>
     </div>
   );

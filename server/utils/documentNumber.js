@@ -182,6 +182,15 @@ const peekBillingNo = async (db, customerId, repairIds) =>
   (await findBillingNo(db, customerId, repairIds)) ||
   peekDocumentNo(db, PREFIX.billing, new Date());
 
+// ใบวางบิลที่เคยออกให้ชุดนี้ { number, issuedAt } ไม่เคยออก = null ใช้ลงวันที่เดิมตอนพิมพ์ใบเก่า
+const findBillingNote = (db, customerId, repairIds) =>
+  db.billingNote.findUnique({
+    where: {
+      customerId_repairKey: { customerId, repairKey: billingKeyOf(repairIds) },
+    },
+    select: { number: true, createdAt: true },
+  });
+
 const issueBillingNo = (prisma, customerId, repairIds) =>
   prisma.$transaction(async (tx) => {
     const existing = await findBillingNo(tx, customerId, repairIds);
@@ -201,4 +210,5 @@ module.exports = {
   docNosSkippedOnDelete,
   peekBillingNo,
   issueBillingNo,
+  findBillingNote,
 };

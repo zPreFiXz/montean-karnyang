@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  collapseServiceFamilies,
+  familyPriceRange,
+} from "@/utils/serviceFamilies";
+import {
   groupInventory,
   oilGroupOptions,
   sortForCategory,
@@ -15,6 +19,72 @@ const names = (groups) =>
   groups.map((g) => [g.name, g.items.map((i) => i.name)]);
 
 describe("จัดกลุ่มรายการในคลัง", () => {
+  it("บริการหลายแบบแยกหัวข้อตามกลุ่มต่อท้ายบริการอื่น ตัวพื้นฐานอยู่บนสุดของกลุ่ม", () => {
+    const service = (name, sortOrder) =>
+      item(name, "บริการ", {
+        type: "service",
+        sortOrder,
+        groupName: ["ค่าแรง", "ปะยาง"].find((g) => name.startsWith(g)),
+      });
+    const items = [
+      service("ค่าแรงเปลี่ยนผ้าเบรกหน้า", 1),
+      service("ปะยาง (แผ่นใหญ่)", 2),
+      service("ค่าแรง", 3),
+      service("ถ่วงล้อ", 4),
+      service("ปะยาง", 5),
+    ];
+    expect(
+      names(groupInventory("บริการ", sortForCategory("บริการ", items))),
+    ).toEqual([
+      ["บริการ", ["ถ่วงล้อ"]],
+      ["ค่าแรง", ["ค่าแรง", "ค่าแรงเปลี่ยนผ้าเบรกหน้า"]],
+      ["ปะยาง", ["ปะยาง", "ปะยาง (แผ่นใหญ่)"]],
+    ]);
+    const all = groupInventory(
+      "ทั้งหมด",
+      [item("ผ้าเบรก", "เบรก", { type: "part" }), ...items],
+      ["เบรก", "บริการ"],
+    );
+    expect(all.map((g) => g.name)).toEqual([
+      "เบรก",
+      "บริการ",
+      "ค่าแรง",
+      "ปะยาง",
+    ]);
+  });
+
+  it("ตอนลงบิลรวมแต่ละกลุ่มเป็นการ์ดหลักใบเดียว กลุ่มที่มีแบบเดียวไม่รวม", () => {
+    const service = (name, sortOrder, sellingPrice, groupName) =>
+      item(name, "บริการ", {
+        type: "service",
+        sortOrder,
+        sellingPrice,
+        id: name,
+        groupName,
+      });
+    const cards = collapseServiceFamilies([
+      service("ปะยาง (แผ่นใหญ่)", 1, 200, "ปะยาง"),
+      service("ถ่วงล้อ", 2, 100),
+      service("ปะยาง", 3, 100, "ปะยาง"),
+      // อยู่กลุ่มแต่มีรายการเดียว ไม่ต้องรวม
+      service("ตั้งศูนย์", 4, 400, "ตั้งศูนย์"),
+      // ชื่อขึ้นต้นเหมือนกันแต่ไม่ได้ตั้งกลุ่ม ไม่รวม
+      service("ปะยางนอก", 5, 80),
+    ]);
+    expect(cards.map((c) => c.name)).toEqual([
+      "ปะยาง",
+      "ถ่วงล้อ",
+      "ตั้งศูนย์",
+      "ปะยางนอก",
+    ]);
+    expect(cards[0].members.map((m) => m.name)).toEqual([
+      "ปะยาง",
+      "ปะยาง (แผ่นใหญ่)",
+    ]);
+    expect(familyPriceRange(cards[0].members)).toEqual({ min: 100, max: 200 });
+    expect(cards[2].type).toBe("service");
+  });
+
   it("เบรกแยกหัวข้อตามประเภท เรียงตามตัวอักษรทั้งหัวข้อและรายการ สะกด เบรค ก็เข้ากลุ่ม", () => {
     const items = sortForCategory("เบรก", [
       item("สายเบรก", "เบรก"),

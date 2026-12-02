@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/dialog";
 import { X } from "lucide-react";
 import ItemPreviewDialog from "@/components/dialogs/ItemPreviewDialog";
+import ServiceFamilyPickDialog from "@/components/dialogs/ServiceFamilyPickDialog";
+import { isFamilyCard } from "@/utils/serviceFamilies";
 
 const AddRepairItemDialog = ({
   children,
@@ -22,6 +24,8 @@ const AddRepairItemDialog = ({
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [previewItem, setPreviewItem] = useState(null);
+  // การ์ดหลักของบริการหลายแบบที่กดไว้ ระหว่างเปิดหน้าต่างเลือกแบบ
+  const [familyCard, setFamilyCard] = useState(null);
   const restoredStockMapRef = useRef({});
 
   // ผูกกับตัวอะไหล่ ไม่ใช่ชื่อ เพราะชื่อในบิลพิมพ์ทับได้ ใช้ชื่อแล้วจะนับสต็อกผิด
@@ -66,6 +70,14 @@ const AddRepairItemDialog = ({
     !!item.partNumber && getStockInfo(item).remainingAddable <= 0;
 
   const handleAddItemToRepair = (item) => {
+    if (isFamilyCard(item)) {
+      setFamilyCard(item);
+      return;
+    }
+    addToRepair(item);
+  };
+
+  const addToRepair = (item) => {
     const { displayStock } = getStockInfo(item);
 
     // กันไว้อีกชั้นเผื่อกดผ่านคีย์บอร์ด — เกณฑ์เดียวกับที่ใช้ปิดการ์ด
@@ -110,6 +122,7 @@ const AddRepairItemDialog = ({
             reloadToken={reloadToken}
             vehicle={vehicle}
             onItemClick={handleAddItemToRepair}
+            groupServices
             getCardProps={(item) => {
               const { remainingAddable } = getStockInfo(item);
               return {
@@ -117,7 +130,11 @@ const AddRepairItemDialog = ({
                 quantity: Math.max(remainingAddable, 0),
                 alwaysWarnEmpty: true,
                 disabled: isOutOfStock(item),
-                onImageClick: () => setPreviewItem(item),
+                // การ์ดหลักไม่ใช่บริการตัวจริง กดรูปก็เปิดหน้าต่างเลือกแบบเหมือนกดการ์ด
+                onImageClick: () =>
+                  isFamilyCard(item)
+                    ? setFamilyCard(item)
+                    : setPreviewItem(item),
               };
             }}
           />
@@ -139,6 +156,15 @@ const AddRepairItemDialog = ({
           handleAddItemToRepair(item);
         }}
         onClose={() => setPreviewItem(null)}
+      />
+
+      <ServiceFamilyPickDialog
+        group={familyCard}
+        onClose={() => setFamilyCard(null)}
+        onPick={(item) => {
+          setFamilyCard(null);
+          addToRepair(item);
+        }}
       />
     </Dialog>
   );

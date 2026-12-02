@@ -267,8 +267,9 @@ const ComboBox = ({
         )}
       </div>
       {hasError && !hideErrorMessage && (
-        <div className="mt-1.5 flex items-center gap-1 px-1">
-          <AlertCircle className="text-destructive h-4 w-4 flex-shrink-0" />
+        // ไอคอนตรงบรรทัดแรก ข้อความยาวขึ้นบรรทัดใหม่แล้วไอคอนไม่ลอยไปกลาง
+        <div className="mt-1.5 flex items-start gap-1 px-1">
+          <AlertCircle className="text-destructive mt-1.5 h-4 w-4 flex-shrink-0" />
           <p className="text-destructive text-lg font-medium md:text-xl">
             {errors[name].message}
           </p>

@@ -152,6 +152,11 @@ exports.partSchema = z
         .nullable()
         .optional(),
     ),
+    // รหัสอะไหล่แท้ กรอกกี่รหัสก็ได้หรือไม่กรอก ช่องว่างตัดทิ้งที่คอนโทรลเลอร์ (ต้องตรงกับ partServiceSchema ฝั่งหน้าเว็บ)
+    oemNumbers: z
+      .array(z.string().trim().max(50, "รหัสอะไหล่แท้ยาวเกิน 50 ตัวอักษร"))
+      .max(5, "รหัสอะไหล่แท้ใส่ได้ไม่เกิน 5 รหัส")
+      .optional(),
     // ล็อตยาง (DOT + จำนวน) — ต้องอยู่ในสคีมา ไม่งั้น validate() จะตัดทิ้งก่อนถึงคอนโทรลเลอร์
     tireLots: z
       .array(
@@ -196,6 +201,13 @@ exports.serviceSchema = z.object({
   description: z.string().optional(),
   unit: z.string().trim().max(20, "หน่วยยาวเกินไป").optional(),
   perSide: z.boolean().optional(),
+  // บริการหลายรายการที่อยู่กลุ่มเดียวกัน ตอนลงบิลรวมเป็นการ์ดหลักใบเดียว ว่าง = ไม่อยู่กลุ่ม
+  // (ต้องตรงกับ SERVICE_GROUP_MAX ฝั่งหน้าเว็บ)
+  groupName: z
+    .string()
+    .trim()
+    .max(50, "ชื่อกลุ่มยาวเกิน 50 ตัวอักษร")
+    .optional(),
   image: z.any().optional(),
   categoryId: z.coerce.number(),
 });

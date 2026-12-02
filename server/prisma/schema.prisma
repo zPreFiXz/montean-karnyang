@@ -117,8 +117,20 @@ model Part {
   oilSourceId        Int?
   repairItems        RepairItem[]
   tireLots           TireLot[]
+  oemNumbers         PartOemNumber[]
   oilKits            Part[]         @relation("OilKit")
   shopPurchases      ShopPurchase[]
+}
+
+// รหัสแท้ (รหัสศูนย์) ของอะไหล่ มีได้หลายรหัสหรือไม่มีเลย ค้นหาในหน้าสต็อกด้วยรหัสนี้ได้
+model PartOemNumber {
+  id     Int    @id @default(autoincrement())
+  number String @db.VarChar(50)
+  part   Part   @relation(fields: [partId], references: [id], onDelete: Cascade)
+  partId Int
+
+  @@unique([partId, number])
+  @@index([number])
 }
 
 model TireLot {
@@ -140,6 +152,7 @@ model Service {
   price       Int
   unit        String?
   perSide     Boolean      @default(false)
+  groupName   String?      @db.VarChar(50)
   sortOrder   Int          @default(999)
   publicId    String?
   secureUrl   String?

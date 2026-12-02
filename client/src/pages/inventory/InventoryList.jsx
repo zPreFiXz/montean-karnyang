@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ArrowUpDown, ClipboardCheck } from "lucide-react";
 import { getInventory } from "@/api/inventory";
 import InventoryBrowser from "@/components/inventory/InventoryBrowser";
 import RepairItemDetailDialog from "@/components/dialogs/RepairItemDetailDialog";
+import ServiceFamilyPickDialog from "@/components/dialogs/ServiceFamilyPickDialog";
+import { serviceFamilyOf } from "@/constants/services";
+import { isFamilyCard } from "@/utils/serviceFamilies";
 import { BoxSearch } from "@/components/icons/Icons";
 import { SERVICE_CATEGORY } from "@/constants/categories";
 import {
@@ -18,6 +21,9 @@ const InventoryList = () => {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
+  const navigate = useNavigate();
+  // การ์ดหลักของบริการหลายแบบที่กดไว้ เปิดรายการแบบในกลุ่ม
+  const [familyCard, setFamilyCard] = useState(null);
 
   const [selectedItem, setSelectedItem] = useState(
     location.state?.openItem ?? null,
@@ -29,6 +35,12 @@ const InventoryList = () => {
   const highlightKeyRef = useRef(
     location.state?.highlightItem && location.state?.openItem
       ? `${location.state.openItem.type}-${location.state.openItem.id}`
+      : null,
+  );
+  // แบบที่อยู่ในกลุ่มไม่มีการ์ดของตัวเอง ไฮไลต์การ์ดหลักของกลุ่มแทน
+  const familyKeyRef = useRef(
+    location.state?.highlightItem && serviceFamilyOf(location.state?.openItem)
+      ? `service-group-group-${serviceFamilyOf(location.state.openItem)}`
       : null,
   );
 
@@ -84,13 +96,16 @@ const InventoryList = () => {
       highlightKeyRef.current = null;
       // รอไดอะล็อกปิดเสร็จก่อน (300 มิลลิวินาที) ไม่งั้นหน้ายังถูกล็อกการเลื่อนอยู่
       setTimeout(() => {
-        const card = document.querySelector(
-          `[data-inventory-item="${highlightKey}"]`,
-        );
+        const familyKey = familyKeyRef.current;
+        const card =
+          document.querySelector(`[data-inventory-item="${highlightKey}"]`) ||
+          (familyKey &&
+            document.querySelector(`[data-inventory-item="${familyKey}"]`));
         if (!card) return;
+        const shownKey = card.getAttribute("data-inventory-item");
         // ไฮไลต์พร้อมเริ่มเลื่อน แล้วค้างไว้อีกครู่หลังเลื่อนถึง การ์ดไกลๆ จะไม่ขึ้นจอมาตอนไฮไลต์หายแล้ว
         // เบราว์เซอร์ที่ไม่มี scrollend หรือไม่ต้องเลื่อนเลย ใช้เวลาสำรองแทน
-        setHighlightedItem(highlightKey);
+        setHighlightedItem(shownKey);
         let done = false;
         const fadeOut = () => {
           if (done) return;
@@ -150,7 +165,12 @@ const InventoryList = () => {
             highlightedItem={highlightedItem}
             reloadToken={reloadToken}
             onLoadingChange={setIsListLoading}
+            groupServices
             onItemClick={(item) => {
+              if (isFamilyCard(item)) {
+                setFamilyCard(item);
+                return;
+              }
               setSelectedItem(item);
               setIsItemDetailOpen(true);
             }}
@@ -187,6 +207,23 @@ const InventoryList = () => {
         open={isItemDetailOpen}
         onOpenChange={handleItemDetailOpenChange}
         onStockUpdate={() => setReloadToken((n) => n + 1)}
+      />
+
+      <ServiceFamilyPickDialog
+        group={familyCard}
+        onClose={() => setFamilyCard(null)}
+        onPick={(item) => {
+          setFamilyCard(null);
+          setSelectedItem(item);
+          setIsItemDetailOpen(true);
+        }}
+        onAddNew={() => {
+          const family = familyCard?.family;
+          setFamilyCard(null);
+          navigate(
+            `/inventory/new?category=${encodeURIComponent(SERVICE_CATEGORY)}&group=${encodeURIComponent(family)}`,
+          );
+        }}
       />
     </div>
   );

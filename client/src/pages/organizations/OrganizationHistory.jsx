@@ -7,6 +7,7 @@ import {
   ShoppingBag,
   CalendarDays,
   Printer,
+  FileText,
 } from "lucide-react";
 import CarCard from "@/components/cards/CarCard";
 import OutlineCardIcon from "@/components/icons/OutlineCardIcon";
@@ -130,9 +131,23 @@ const OrganizationHistory = () => {
   const creditRepairs = monthRepairs.filter(
     (repair) => repair.status === "CREDIT",
   );
-  // ร้านค้า: อะไหล่ที่รับจากร้านในเดือนนี้ที่ยังไม่หักกลบ เซิร์ฟเวอร์ใส่ในใบวางบิลรายเดือนด้วย
+  // ใบวางบิลเก่า: เดือนที่ไม่มีบิลค้างแล้ว แต่เคยลงเครดิต (มีใบส่งของ) ประกอบใหม่จากบิลที่จ่ายแล้ว
+  // ไม่ได้เก็บชุดที่พิมพ์ไว้ ถ้าพิมพ์ก่อนบิลใบสุดท้ายของเดือนเข้ามา ใบนี้จะมีบิลมากกว่าใบที่ส่งไป
+  // (ตรงกับ findBillRepairs แบบ reprint ฝั่งเซิร์ฟเวอร์)
+  const isReprint = creditRepairs.length === 0;
+  const billRepairs = isReprint
+    ? monthRepairs.filter(
+        (repair) =>
+          !!repair.deliveryNo && ["CREDIT", "PAID"].includes(repair.status),
+      )
+    : creditRepairs;
+  // ร้านค้า: อะไหล่ที่รับจากร้านในเดือนนี้ ยังไม่หักกลบ (บิลค้าง) หรือหักกลบแล้ว (ใบเก่า)
   const monthPurchases = month
-    ? purchases.filter((purchase) => monthKey(purchase.takenAt) === month)
+    ? purchases.filter(
+        (purchase) =>
+          monthKey(purchase.takenAt) === month &&
+          !!purchase.settledAt === isReprint,
+      )
     : [];
   const monthBox = monthStatusInfo(
     new Set(monthRepairs.map((repair) => repair.status)),
@@ -248,14 +263,18 @@ const OrganizationHistory = () => {
                   </div>
                 </div>
 
-                {creditRepairs.length > 0 && (
+                {billRepairs.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setIsPreviewOpen(true)}
                     className="bg-surface text-primary border-primary mt-4 flex h-[41px] w-full cursor-pointer items-center justify-center gap-2 rounded-[20px] border text-lg font-semibold md:text-xl"
                   >
-                    <Printer className="h-5 w-5" />
-                    พิมพ์ใบวางบิล
+                    {isReprint ? (
+                      <FileText className="h-5 w-5" />
+                    ) : (
+                      <Printer className="h-5 w-5" />
+                    )}
+                    {isReprint ? "ดูใบวางบิล" : "พิมพ์ใบวางบิล"}
                   </button>
                 )}
               </>
@@ -343,9 +362,10 @@ const OrganizationHistory = () => {
       </div>
       <OrganizationBillPreviewDialog
         customer={customer}
-        repairs={creditRepairs}
+        repairs={billRepairs}
         purchases={monthPurchases}
         month={month}
+        reprint={isReprint}
         open={isPreviewOpen}
         onOpenChange={setIsPreviewOpen}
       />

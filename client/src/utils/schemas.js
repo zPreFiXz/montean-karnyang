@@ -149,8 +149,23 @@ export const partServiceSchema = z
     ),
     sellingPrice: z.coerce.number().optional().default(0),
     unit: z.preprocess((v) => v ?? "", z.string().optional()),
+    // กลุ่มของบริการ (ต้องตรงกับ groupName ใน serviceSchema ฝั่งเซิร์ฟเวอร์)
+    groupName: z.preprocess(
+      (v) => v ?? "",
+      z.string().trim().max(50, "ชื่อกลุ่มยาวเกิน 50 ตัวอักษร").optional(),
+    ),
     stockQuantity: z.coerce.number().optional().default(0),
     minStockLevel: z.coerce.number().optional().default(0),
+    // รหัสอะไหล่แท้ แถวละรหัส (useFieldArray ต้องเป็นออบเจ็กต์) แถวว่างตัดทิ้งตอนส่ง
+    // (ต้องตรงกับ oemNumbers ใน partSchema ฝั่งเซิร์ฟเวอร์)
+    oemNumbers: z
+      .array(
+        z.object({
+          number: z.string().trim().max(50, "รหัสอะไหล่แท้ยาวเกิน 50 ตัวอักษร"),
+        }),
+      )
+      .max(5, "รหัสอะไหล่แท้ใส่ได้ไม่เกิน 5 รหัส")
+      .optional(),
     unlimitedStock: z.boolean().optional().default(false),
     attributes: z.any().optional(),
     compatibleVehicles: z.any().optional(),

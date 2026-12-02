@@ -463,15 +463,62 @@ export const purchaseAmountOf = (purchase) =>
   Math.round(Number(purchase.quantity || 0) * Number(purchase.unitPrice || 0));
 export const purchaseTotalOf = (purchases = []) =>
   purchases.reduce((sum, purchase) => sum + purchaseAmountOf(purchase), 0);
-// แผ่นละรายการ [{ kind: "bill" | "purchase", item, index }] index = ลำดับในหมวดของตัวเอง
-export const billSheets = (repairs, purchases = []) => {
+// ใบวางบิลแบบแสดงรายการอะไหล่: แต่ละรายการในบิลเป็นแถวของตัวเอง ชื่อ / จำนวน × ราคา
+// ชื่อและราคาเดียวกันรวมเป็นแถวเดียว (ซ้ายขวาของช่วงล่างเก็บแยกบรรทัด) แถวแรกของบิลบอกเลขใบส่งของกับวันที่
+// (ต้องตรงกับ billItemRows ฝั่งเซิร์ฟเวอร์ใน receiptHtml.js)
+export const billItemRows = (repair) => {
+  const rows = [];
+  const byKey = new Map();
+  for (const item of repair.repairItems || []) {
+    const key = `${item.itemName}|${item.unitPrice}`;
+    const row = byKey.get(key);
+    if (row) {
+      row.quantity += Number(item.quantity || 0);
+      continue;
+    }
+    const next = {
+      key,
+      name: item.itemName,
+      quantity: Number(item.quantity || 0),
+      unitPrice: Number(item.unitPrice || 0),
+      unit: lineUnit(item),
+    };
+    byKey.set(key, next);
+    rows.push(next);
+  }
+  return rows.map((row) => ({
+    ...row,
+    amount: Math.round(row.quantity * row.unitPrice),
+    lines: [
+      row.name,
+      `${formatQuantity(row.quantity)}${row.unit ? ` ${row.unit}` : ""} × ${formatMoney(row.unitPrice)}`,
+    ],
+  }));
+};
+
+// แผ่นละรายการ [{ kind: "bill" | "purchase", item, index, row? }] index = ลำดับในหมวดของตัวเอง
+// itemized = แสดงรายการอะไหล่ แถวบิลแตกเป็นแถวละรายการ (row) บิลที่ไม่มีรายการยังเป็นแถวเดียว
+export const billSheets = (
+  repairs,
+  purchases = [],
+  { itemized = false } = {},
+) => {
+  const billEntries = (item, index) => {
+    // บิลที่มีรถแสดงแบบเดิม (ยี่ห้อรุ่นกับทะเบียน) ลูกค้าเทียบกับรถที่ส่งเข้ามาซ่อม
+    const rows = itemized && !item.vehicle ? billItemRows(item) : [];
+    return rows.length
+      ? rows.map((row, i) => ({
+          kind: "bill",
+          item,
+          index,
+          row,
+          isFirst: i === 0,
+          height: BILL_ROW_HEIGHT[2],
+        }))
+      : [{ kind: "bill", item, index, height: billRowHeight(item) }];
+  };
   const entries = [
-    ...repairs.map((item, index) => ({
-      kind: "bill",
-      item,
-      index,
-      height: billRowHeight(item),
-    })),
+    ...repairs.flatMap(billEntries),
     ...purchases.map((item, index) => ({
       kind: "purchase",
       item,
