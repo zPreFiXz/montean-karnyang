@@ -19,6 +19,7 @@ import { peekOrganizationBillNo, printOrganizationBill } from "@/api/customer";
 import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
 import { billSheets, byDeliveryNo, purchaseTotalOf } from "@/utils/receipt";
+import { formatMonth, monthKey } from "@/utils/formats";
 
 // แสดงรายการอะไหล่หรือแถวละบิล จำแยกตามลูกค้าในเครื่องนี้ ร้านที่ต้องการแบบเต็มไม่ต้องเปิดทุกครั้ง
 const ITEMIZED_KEY = (customerId) => `org-bill-itemized-${customerId}`;
@@ -32,17 +33,45 @@ const loadItemized = (customerId) => {
 
 const OrganizationBillPreviewDialog = ({
   customer,
-  repairs,
+  repairs: allRepairs,
   // ร้านค้า: อะไหล่ที่เรารับจากร้านที่ยังไม่หักกลบ (ชุดเดียวกับที่เซิร์ฟเวอร์ใส่ในใบที่พิมพ์)
-  purchases = [],
+  purchases: allPurchases = [],
   // พิมพ์ของเดือนไหน (เช่น 2026-09) ไม่ส่งมา = บิลที่ยังค้างชำระทั้งหมด
   month,
   // ใบวางบิลเก่าของเดือนที่ชำระครบแล้ว (เซิร์ฟเวอร์ประกอบชุดเดียวกันจากบิลที่เคยลงเครดิต)
   reprint = false,
+  // หน้ารายละเอียดลูกค้า: บิลค้างหลายเดือนเลือกได้ว่าวางบิลทุกเดือนหรือเดือนเดียว (ตรงกับใบวางบิลรายเดือนในหน้าประวัติ)
+  monthPicker = false,
   open,
   onOpenChange,
 }) => {
   const [isPrinting, setIsPrinting] = useState(false);
+  // "" = ทุกเดือน
+  const [pickedMonth, setPickedMonth] = useState("");
+  useEffect(() => {
+    if (open) setPickedMonth("");
+  }, [open, customer?.id]);
+  // เดือนที่มีบิลค้างหรืออะไหล่หักกลบ เก่าสุดก่อน
+  const monthOptions = monthPicker
+    ? [
+        ...new Set([
+          ...(allRepairs || []).map((repair) => monthKey(repair.createdAt)),
+          ...allPurchases.map((purchase) => monthKey(purchase.takenAt)),
+        ]),
+      ].sort()
+    : [];
+  const showMonthPicker = monthOptions.length > 1;
+  const activeMonth = month ?? (pickedMonth || undefined);
+  const repairs = pickedMonth
+    ? (allRepairs || []).filter(
+        (repair) => monthKey(repair.createdAt) === pickedMonth,
+      )
+    : allRepairs;
+  const purchases = pickedMonth
+    ? allPurchases.filter(
+        (purchase) => monthKey(purchase.takenAt) === pickedMonth,
+      )
+    : allPurchases;
   const [billingNo, setBillingNo] = useState("");
   const [issuedAt, setIssuedAt] = useState(null);
   const [itemized, setItemized] = useState(false);
@@ -67,7 +96,7 @@ const OrganizationBillPreviewDialog = ({
     let isCurrent = true;
     setBillingNo("");
     setIssuedAt(null);
-    peekOrganizationBillNo(customer.id, month, reprint)
+    peekOrganizationBillNo(customer.id, activeMonth, reprint)
       .then((res) => {
         if (!isCurrent) return;
         setBillingNo(res.data?.number || "");
@@ -78,14 +107,14 @@ const OrganizationBillPreviewDialog = ({
     return () => {
       isCurrent = false;
     };
-  }, [open, customer?.id, month, reprint]);
+  }, [open, customer?.id, activeMonth, reprint]);
 
   const { contentRef, paperRef, scale, isMeasured } = usePaperFit({
     open,
     chromeEstimate: 175,
   });
 
-  if (!customer || (!repairs?.length && !purchases.length)) return null;
+  if (!customer || (!allRepairs?.length && !allPurchases.length)) return null;
 
   // เรียงตามเลขใบส่งของ ให้ตรงกับใบที่พิมพ์
   const ordered = [...(repairs || [])].sort(byDeliveryNo);
@@ -106,7 +135,7 @@ const OrganizationBillPreviewDialog = ({
     try {
       setIsPrinting(true);
       const res = await withMinDuration(() =>
-        printOrganizationBill(customer.id, month, itemized, reprint),
+        printOrganizationBill(customer.id, activeMonth, itemized, reprint),
       );
       toast.success(res.data?.message || "สั่งพิมพ์ใบวางบิลแล้ว");
     } catch (error) {
@@ -147,6 +176,44 @@ const OrganizationBillPreviewDialog = ({
         </div>
 
         {/* สวิตช์แบบเดียวกับหน้าตัวอย่างใบเสร็จ (แสดงข้อมูลลูกค้า) */}
+        {/* ปุ่มแบบเดียวกับแถวเลือกเอกสารในหน้าตัวอย่างใบเสร็จ หลายเดือนจนเกินจอเลื่อนดูได้ */}
+        {showMonthPicker && (
+          // ระยะขอบอยู่ในแถวด้านใน ไม่งั้นเลื่อนสุดขวาแล้วปุ่มสุดท้ายชิดขอบหน้าต่าง
+          <div className="receipt-chrome scrollbar-hide mb-2 scroll-px-4 overflow-x-auto">
+            <div className="mx-auto flex w-max min-w-full gap-2 px-4">
+              {[
+                { id: "", label: "ทุกเดือน" },
+                ...monthOptions.map((key) => ({
+                  id: key,
+                  label: formatMonth(`${key}-01`),
+                })),
+              ].map((option) => (
+                <button
+                  key={option.id || "all"}
+                  type="button"
+                  onClick={(e) => {
+                    setPickedMonth(option.id);
+                    // ปุ่มที่โดนตัดอยู่ขอบจอ เลื่อนให้เห็นทั้งปุ่ม
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      block: "nearest",
+                      inline: "nearest",
+                    });
+                  }}
+                  aria-pressed={pickedMonth === option.id}
+                  className={`font-athiti h-9.5 flex-1 shrink-0 cursor-pointer rounded-[20px] border px-4 text-lg font-semibold whitespace-nowrap duration-300 md:text-xl ${
+                    pickedMonth === option.id
+                      ? "bg-primary text-surface border-transparent"
+                      : "border-subtle-light text-subtle-dark bg-surface"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {canItemize && (
           <div className="receipt-chrome mx-4 mb-2 flex justify-center">
             <button

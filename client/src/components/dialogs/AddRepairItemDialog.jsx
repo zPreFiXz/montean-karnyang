@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { X } from "lucide-react";
 import ItemPreviewDialog from "@/components/dialogs/ItemPreviewDialog";
+import StockAddDialog from "@/components/dialogs/StockAddDialog";
 import ServiceFamilyPickDialog from "@/components/dialogs/ServiceFamilyPickDialog";
 import { isFamilyCard } from "@/utils/serviceFamilies";
 
@@ -24,6 +25,8 @@ const AddRepairItemDialog = ({
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [previewItem, setPreviewItem] = useState(null);
+  // อะไหล่หมดสต็อกที่กดรูป เปิดหน้าต่างเพิ่มสต็อก เติมแล้วเลือกลงบิลต่อได้เลย
+  const [restockItem, setRestockItem] = useState(null);
   // การ์ดหลักของบริการหลายแบบที่กดไว้ ระหว่างเปิดหน้าต่างเลือกแบบ
   const [familyCard, setFamilyCard] = useState(null);
   const restoredStockMapRef = useRef({});
@@ -134,7 +137,9 @@ const AddRepairItemDialog = ({
                 onImageClick: () =>
                   isFamilyCard(item)
                     ? setFamilyCard(item)
-                    : setPreviewItem(item),
+                    : isOutOfStock(item)
+                      ? setRestockItem(item)
+                      : setPreviewItem(item),
               };
             }}
           />
@@ -156,6 +161,13 @@ const AddRepairItemDialog = ({
           handleAddItemToRepair(item);
         }}
         onClose={() => setPreviewItem(null)}
+      />
+
+      <StockAddDialog
+        item={restockItem}
+        onClose={() => setRestockItem(null)}
+        // เติมแล้วโหลดรายการใหม่ การ์ดกลับมากดเลือกได้
+        onAdded={() => setReloadToken((n) => n + 1)}
       />
 
       <ServiceFamilyPickDialog

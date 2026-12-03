@@ -539,6 +539,7 @@ const OrganizationDetail = () => {
         customer={customer}
         repairs={repairs}
         purchases={purchases}
+        monthPicker
         open={isPreviewOpen}
         onOpenChange={setIsPreviewOpen}
       />

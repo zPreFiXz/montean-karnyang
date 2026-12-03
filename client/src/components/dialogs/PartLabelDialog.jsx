@@ -212,13 +212,14 @@ const PartLabelDialog = ({ part, open, onOpenChange, onCostSaved }) => {
               ที่ไม่พอ (คำเตือนราคาต้นทุนกับสวิตช์บันทึกโผล่) กล่องย่อเองให้ทุกช่องอยู่ในจอ ไม่ต้องเลื่อนหาสวิตช์
               min-h กันกล่องถูกบีบจนหาย จอเตี้ยมากที่ย่อสุดแล้วยังไม่พอค่อยเลื่อนดู */}
           <div
-            className={`mx-auto h-42 min-h-20 max-w-full shrink overflow-hidden rounded-lg border border-gray-200 bg-white transition-[height] md:h-60 ${sizeInfo.aspect}`}
+            className={`relative mx-auto h-42 min-h-20 max-w-full shrink overflow-hidden rounded-lg border border-gray-200 bg-white transition-[height] md:h-60 ${sizeInfo.aspect}`}
           >
             {preview ? (
               <img
                 src={preview}
                 alt="ตัวอย่างฉลาก"
-                className={`h-full w-full object-contain duration-300 [image-rendering:pixelated] ${
+                // วางทับเต็มกล่อง (inset-0) ไม่ใช้ h-full เพราะ Safari คิด h-full จากความสูงก่อนกล่องย่อ รูปจึงล้นโดนตัดด้านล่าง
+                className={`absolute inset-0 h-full w-full object-contain duration-300 [image-rendering:pixelated] ${
                   isPreviewLoading ? "opacity-40" : ""
                 }`}
               />
