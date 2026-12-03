@@ -19,6 +19,11 @@ export default defineConfig({
         target: "http://localhost:3000",
         changeOrigin: true,
       },
+      // รูปอะไหล่ผ่านสำเนาในเซิร์ฟเวอร์ (ดู server/utils/imageCache.js)
+      "/img": {
+        target: "http://localhost:3000",
+        changeOrigin: true,
+      },
     },
   },
   resolve: {
@@ -27,4 +32,3 @@ export default defineConfig({
     },
   },
 });
-

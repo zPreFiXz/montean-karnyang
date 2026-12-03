@@ -76,6 +76,11 @@ app.use(
 
 app.use("/api", require("./routes"));
 
+// รูปอะไหล่ผ่านเซิร์ฟเวอร์ในร้าน (เก็บสำเนาจาก Cloudinary) ไม่ต้องล็อกอิน เพราะแท็ก <img> ส่ง token ไม่ได้
+// และรูปบน Cloudinary ก็เปิดดูได้อยู่แล้ว รับเฉพาะรูปในโฟลเดอร์ของระบบ (ดู imageCache)
+const { serveCachedImage, warmThumbnails } = require("./utils/imageCache");
+app.use("/img", serveCachedImage);
+
 const clientDistPath = path.join(__dirname, "..", "client", "dist");
 if (existsSync(clientDistPath)) {
   app.use(
@@ -112,6 +117,7 @@ app.use(handleError);
 const PORT = process.env.PORT || 3000;
 const server = app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
+  warmThumbnails().catch(() => {});
 });
 
 // เบราว์เซอร์เก็บ TCP connection ไว้ใช้ซ้ำนานเป็นนาที แต่ Node ปิดทิ้งตั้งแต่ 5 วินาที (ค่าเริ่มต้น)

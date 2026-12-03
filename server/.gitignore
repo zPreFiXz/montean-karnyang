@@ -6,3 +6,6 @@ node_modules
 # ไฟล์ backup ฐานข้อมูล (ไม่ควรขึ้น git)
 backup_*.sql
 backup_err.txt
+
+# สำเนารูปอะไหล่จาก Cloudinary (ดู utils/imageCache.js)
+.image-cache
