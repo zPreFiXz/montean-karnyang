@@ -8,10 +8,7 @@ import { listCustomerDirectory } from "@/api/customer";
 import { organizationIcon, organizationLabel } from "@/constants/organizations";
 import { formatPhone } from "@/utils/formats";
 import { toastError } from "@/utils/handleError";
-import {
-  useScrollRestoration,
-  useScrollTracking,
-} from "@/utils/scrollPosition";
+import { useScrollRestoration, useScrollTracking } from "@/utils/scroll";
 
 // ลูกค้าที่ไม่ได้บอกชื่อไว้ การ์ดขึ้นเป็นเบอร์ แยกไว้อีกแท็บ
 const TABS = [

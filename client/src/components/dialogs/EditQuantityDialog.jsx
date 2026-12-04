@@ -5,6 +5,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import FormButton from "@/components/forms/FormButton";
 import { formatQuantity } from "@/utils/formats";
 import { cleanDecimal } from "@/utils/numberInput";
+import CancelButton from "@/components/forms/CancelButton";
 
 const EditQuantityDialog = ({
   isOpen,
@@ -103,13 +104,7 @@ const EditQuantityDialog = ({
 
         <div className="flex-shrink-0 px-5 py-4">
           <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold md:text-xl"
-            >
-              ยกเลิก
-            </button>
+            <CancelButton onClick={onClose} />
             <FormButton
               label="ยืนยัน"
               onClick={handleConfirm}

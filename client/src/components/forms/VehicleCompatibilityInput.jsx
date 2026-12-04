@@ -1,13 +1,14 @@
 import { Label } from "@radix-ui/react-label";
 import { useState, useEffect, useRef } from "react";
-import { Plus, Trash, X } from "lucide-react";
+import { Trash, X } from "lucide-react";
 import ComboBox from "@/components/ui/ComboBox";
 import CollapsibleRow from "@/components/ui/CollapsibleRow";
-import { scrollToNewRow } from "@/utils/scrollToNewRow";
+import { scrollToNewRow } from "@/utils/scroll";
 import { listVehicleModels } from "@/api/vehicleModel";
 import { toastError } from "@/utils/handleError";
 import { withOtherBrandLast } from "@/utils/vehicleBrand";
 import { sortVehiclesByModelList } from "@/utils/vehicleOrder";
+import AddRowButton from "@/components/forms/AddRowButton";
 
 const VehicleCompatibilityInput = ({ setValue, initialData = null }) => {
   const [vehicles, setVehicles] = useState([{ brand: "", model: "" }]);
@@ -201,14 +202,11 @@ const VehicleCompatibilityInput = ({ setValue, initialData = null }) => {
         </CollapsibleRow>
       ))}
 
-      <button
-        type="button"
+      <AddRowButton
         onClick={handleAddVehicle}
-        className="text-subtle-light mb-4 flex h-[41px] w-full cursor-pointer items-center justify-center gap-2 rounded-[20px] border-2 border-dashed border-gray-300 text-lg font-medium transition-colors duration-200 hover:border-gray-400 hover:bg-gray-50 md:text-xl"
-      >
-        <Plus className="h-5 w-5" />
-        เพิ่มรถรุ่นอื่น
-      </button>
+        label="เพิ่มรถรุ่นอื่น"
+        className="mb-4"
+      />
     </div>
   );
 };

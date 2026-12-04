@@ -10,10 +10,7 @@ import BrandIcons from "@/components/icons/BrandIcons";
 import { toastError } from "@/utils/handleError";
 import { getDisplayBrand } from "@/utils/repairDisplay";
 import { formatPlate } from "@/utils/formats";
-import {
-  saveScrollPosition,
-  useScrollRestoration,
-} from "@/utils/scrollPosition";
+import { saveScrollPosition, useScrollRestoration } from "@/utils/scroll";
 
 const SCROLL_KEY = "vehicles";
 

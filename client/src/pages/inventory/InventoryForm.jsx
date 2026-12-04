@@ -17,17 +17,15 @@ import PartNameInput from "@/components/forms/PartNameInput";
 import { brandOptionsOf } from "@/utils/partHints";
 import { createService, updateService } from "@/api/service";
 import { toast } from "sonner";
-import { firstErrorMessage } from "@/utils/formErrors";
-import { focusTopmostInvalid } from "@/utils/focusInvalidField";
+import { firstErrorMessage, focusTopmostInvalid } from "@/utils/formErrors";
 import { useEffect, useRef, useState } from "react";
 import { listCategories } from "@/api/category";
 import ComboBox from "@/components/ui/ComboBox";
 import FormUploadImage from "@/components/forms/FormUploadImage";
-import { resizeImage } from "@/utils/resizeImage";
-import { deleteImage, uploadImage } from "@/api/uploadImage";
+import { toUploadImage } from "@/utils/image";
+import { deleteImage, uploadImage } from "@/api/image";
 import VehicleCompatibilityInput from "@/components/forms/VehicleCompatibilityInput";
-import { useNavigate } from "react-router";
-
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { partServiceSchema } from "@/utils/schemas";
 import {
@@ -46,7 +44,6 @@ import {
 } from "@/constants/categories";
 import { ChevronLeft, LoaderCircle } from "lucide-react";
 import { getInventory } from "@/api/inventory";
-import { useParams, useSearchParams } from "react-router";
 import useAuthStore from "@/stores/useAuthStore";
 import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
@@ -368,8 +365,7 @@ const InventoryForm = () => {
       if (!canHaveImage) {
         // ไม่ส่ง image = ไม่เปลี่ยนรูป
       } else if (selectedImage && typeof selectedImage !== "string") {
-        const resizedImage = await resizeImage(selectedImage);
-        const res = await uploadImage(resizedImage);
+        const res = await uploadImage(await toUploadImage(selectedImage));
 
         image = {
           publicId: res.data?.publicId,

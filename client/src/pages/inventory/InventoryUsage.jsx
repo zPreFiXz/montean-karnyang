@@ -29,10 +29,7 @@ import {
   SERVICE_PLACEHOLDER_SERVICE_NAME,
 } from "@/constants/services";
 import { toastError } from "@/utils/handleError";
-import {
-  useScrollRestoration,
-  useScrollTracking,
-} from "@/utils/scrollPosition";
+import { useScrollRestoration, useScrollTracking } from "@/utils/scroll";
 import ItemImage from "@/components/ui/ItemImage";
 
 // จำผลไว้นอกคอมโพเนนต์ กดย้อนกลับมาจะมีรายการตั้งแต่เฟรมแรก

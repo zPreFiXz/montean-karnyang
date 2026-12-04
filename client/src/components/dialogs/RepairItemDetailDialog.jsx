@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import DialogTitleBar from "@/components/dialogs/DialogTitleBar";
-import { saveScrollPosition } from "@/utils/scrollPosition";
+import { saveScrollPosition } from "@/utils/scroll";
 import {
   Edit,
   Plus,
@@ -43,6 +43,7 @@ import { stockStatusOf } from "@/utils/inventoryItem";
 import ItemInfoSections from "@/components/inventory/ItemInfoSections";
 import ItemImage from "@/components/ui/ItemImage";
 import { SparePart } from "@/components/icons/Icons";
+import CancelButton from "@/components/forms/CancelButton";
 
 const STOCK_TONES = {
   out: {
@@ -462,14 +463,10 @@ const RepairItemDetailDialog = ({
                         )}
 
                         <div className="flex items-center gap-4">
-                          <button
-                            type="button"
-                            disabled={isSubmitting}
+                          <CancelButton
                             onClick={handleCancelAddStock}
-                            className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
-                          >
-                            ยกเลิก
-                          </button>
+                            disabled={isSubmitting}
+                          />
 
                           <FormButton
                             label={

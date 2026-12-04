@@ -9,18 +9,15 @@ import PageSpinner from "@/components/ui/PageSpinner";
 import { listDocumentNumbers } from "@/api/repair";
 import { getStatusInfo } from "@/constants/repairStatus";
 import { organizationIcon } from "@/constants/organizations";
-import { formatDateWithWeekday } from "@/utils/formats";
-import { toLocalDateKey } from "@/utils/date";
+import { formatDateWithWeekday, toLocalDateKey } from "@/utils/formats";
 import { toastError } from "@/utils/handleError";
 import {
   getRepairTitle,
   isNoVehicleRepair,
   isSaleRepair,
 } from "@/utils/repairDisplay";
-import {
-  saveScrollPosition,
-  useScrollRestoration,
-} from "@/utils/scrollPosition";
+import { saveScrollPosition, useScrollRestoration } from "@/utils/scroll";
+import ToggleSwitch from "@/components/ui/ToggleSwitch";
 
 const DOC_TYPES = [
   { id: "RE", label: "ใบเสร็จรับเงิน" },
@@ -281,33 +278,14 @@ const DocumentNumbers = () => {
               ))}
             </div>
 
-            {/* สวิตช์แบบเดียวกับตัวกรองรุ่นรถในหน้าสต็อก */}
             {canFilterCancelled && (
-              <button
-                type="button"
-                onClick={() => setOnlyProblems(!onlyProblems)}
-                aria-pressed={onlyProblems}
-                className="mt-4 flex cursor-pointer items-center gap-2 self-start"
-              >
-                <span
-                  className={`flex h-5.5 w-9.5 shrink-0 items-center rounded-full p-[3px] duration-300 ${
-                    onlyProblems ? "bg-primary" : "bg-gray-300"
-                  }`}
-                >
-                  <span
-                    className={`bg-surface h-4 w-4 rounded-full duration-300 ${
-                      onlyProblems ? "translate-x-4" : "translate-x-0"
-                    }`}
-                  />
-                </span>
-                <span
-                  className={`text-base font-medium md:text-lg ${
-                    onlyProblems ? "text-primary" : "text-subtle-dark"
-                  }`}
-                >
-                  แสดงเฉพาะเลขที่ยกเลิก
-                </span>
-              </button>
+              <ToggleSwitch
+                checked={onlyProblems}
+                onChange={() => setOnlyProblems(!onlyProblems)}
+                label="แสดงเฉพาะเลขที่ยกเลิก"
+                textClass="text-base font-medium md:text-lg"
+                className="mt-4 self-start"
+              />
             )}
 
             {shown.length === 0 ? (

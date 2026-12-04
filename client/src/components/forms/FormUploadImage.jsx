@@ -4,7 +4,7 @@ import { useEffect, useState, useId, useCallback } from "react";
 import { ImageIcon, ImageOff, X, Upload } from "lucide-react";
 import { toast } from "sonner";
 import ImageCropDialog from "@/components/dialogs/ImageCropDialog";
-import { imageSizeOf, isSquareSize } from "@/utils/cropImage";
+import { imageSizeOf, isSquareSize } from "@/utils/image";
 
 // เพดานของไฟล์ต้นฉบับ รูปถูกย่อเหลือ 720x720 ก่อนส่ง
 // เซิร์ฟเวอร์มีเพดาน ~5MB ที่วัดหลังย่อ จึงเป็นคนละค่ากันโดยตั้งใจ
@@ -93,7 +93,7 @@ const FormUploadImage = ({
     if (input) input.value = "";
   };
 
-  // รูปจัตุรัสใช้ได้เลย รูปอื่นเปิดหน้าต่างครอปก่อน ไม่ต้องมาแก้ทีหลังในรายการที่ต้องตรวจสอบ
+  // รูปจัตุรัสใช้ได้เลย รูปอื่นเปิดหน้าต่างครอบตัดก่อน ไม่ต้องมาแก้ทีหลังในรายการที่ต้องตรวจสอบ
   const processFile = async (file) => {
     if (!validateFile(file)) return;
     const url = URL.createObjectURL(file);

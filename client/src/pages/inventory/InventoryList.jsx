@@ -13,7 +13,7 @@ import {
   inventoryScrollKey,
   useScrollRestoration,
   useScrollTracking,
-} from "@/utils/scrollPosition";
+} from "@/utils/scroll";
 import { usePrefetchPages } from "@/routes/pageImports";
 
 const InventoryList = () => {

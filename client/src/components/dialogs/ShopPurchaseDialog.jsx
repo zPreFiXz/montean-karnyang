@@ -15,6 +15,7 @@ import { formatCurrency, formatQuantity } from "@/utils/formats";
 import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
 import { deleteShopPurchase, updateShopPurchase } from "@/api/customer";
+import CancelButton from "@/components/forms/CancelButton";
 
 const InfoRow = ({ label, children }) => (
   <div className="flex items-center justify-between gap-2">
@@ -170,14 +171,7 @@ const ShopPurchaseDialog = ({
               >
                 <Trash className="h-4 w-4" />
               </button>
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isSubmitting}
-                className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
-              >
-                ยกเลิก
-              </button>
+              <CancelButton onClick={onClose} disabled={isSubmitting} />
               <FormButton
                 label="บันทึก"
                 isLoading={isSubmitting}

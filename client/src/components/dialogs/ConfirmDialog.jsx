@@ -5,6 +5,7 @@ import { useState, useRef, useEffect } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import FormButton from "@/components/forms/FormButton";
 import { toastError } from "@/utils/handleError";
+import CancelButton from "@/components/forms/CancelButton";
 
 // ต้องกดค้างนานเท่านี้ถึงจะลบจริง สั้นกว่านี้มือไวก็ยังรัวผ่านได้
 // ยาวกว่านี้จะรู้สึกว่าปุ่มค้างไม่ทำงาน
@@ -136,16 +137,13 @@ const ConfirmDialog = ({
 
         <div className="flex-shrink-0 px-5 pb-4">
           <div className="flex gap-4">
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={onClose}
-              className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
+            {/* ปุ่มยืนยันมีคำว่ายกเลิกอยู่แล้ว ปุ่มนี้ใช้ "ปิด" สองปุ่มจะได้ไม่ใช้คำเดียวกันแต่ความหมายตรงข้าม */}
+            <CancelButton
               ref={cancelButtonRef}
-            >
-              {/* ปุ่มยืนยันมีคำว่ายกเลิกอยู่แล้ว ปุ่มนี้ใช้ "ปิด" สองปุ่มจะได้ไม่ใช้คำเดียวกันแต่ความหมายตรงข้าม */}
-              {confirmLabel.includes("ยกเลิก") ? "ปิด" : "ยกเลิก"}
-            </button>
+              onClick={onClose}
+              disabled={isLoading}
+              label={confirmLabel.includes("ยกเลิก") ? "ปิด" : "ยกเลิก"}
+            />
 
             {requireHold ? (
               <button

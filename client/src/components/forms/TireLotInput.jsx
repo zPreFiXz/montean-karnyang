@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useFieldArray } from "react-hook-form";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import FieldErrorList from "@/components/forms/FieldErrorList";
 import CollapsibleRow from "@/components/ui/CollapsibleRow";
-import { scrollToNewRow } from "@/utils/scrollToNewRow";
+import { scrollToNewRow } from "@/utils/scroll";
+import AddRowButton from "@/components/forms/AddRowButton";
 
 // allowEmpty: ยางที่ขายหมดไม่มีล็อตเหลือ (backend ลบทิ้ง) ต้องยอมให้ไม่มีแถว ไม่งั้นแก้ราคาไม่ได้
 const TireLotInput = ({
@@ -130,17 +131,14 @@ const TireLotInput = ({
         })}
       </div>
 
-      <button
-        type="button"
+      <AddRowButton
         onClick={() => {
           append({ dotCode: "", quantity: "" });
           scrollToNewRow(() => rowRefs.current[fields.length]);
         }}
-        className="text-subtle-light mt-3 flex h-[41px] w-full cursor-pointer items-center justify-center gap-2 rounded-[20px] border-2 border-dashed border-gray-300 text-lg font-medium transition-colors duration-200 hover:border-gray-400 hover:bg-gray-50 md:text-xl"
-      >
-        <Plus className="h-5 w-5" />
-        เพิ่มรายการ
-      </button>
+        label="เพิ่มรายการ"
+        className="mt-3"
+      />
     </div>
   );
 };

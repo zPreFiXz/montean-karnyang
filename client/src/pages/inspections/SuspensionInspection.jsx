@@ -39,7 +39,7 @@ import {
 } from "@/constants/services";
 import useBillNavigation from "@/hooks/useBillNavigation";
 import useVehicleModels from "@/hooks/useVehicleModels";
-import { focusFirstInvalid } from "@/utils/focusInvalidField";
+import { focusFirstInvalid } from "@/utils/formErrors";
 import { EMPTY_FORM, SUBMIT_FEEDBACK_MS } from "@/constants/billForm";
 import useSuspensionTabs from "@/hooks/useSuspensionTabs";
 import SuspensionTabs from "@/components/suspension/SuspensionTabs";
@@ -60,7 +60,7 @@ import {
   expandBothSides,
   isSuspensionTabItem,
 } from "@/utils/repairItemGroups";
-import { scrollToNewRow } from "@/utils/scrollToNewRow";
+import { scrollToNewRow } from "@/utils/scroll";
 import { withViewTransition } from "@/utils/viewTransition";
 import ConfirmDialog from "@/components/dialogs/ConfirmDialog";
 import { usePrefetchPages } from "@/routes/pageImports";
@@ -799,9 +799,12 @@ const SuspensionInspection = () => {
               restoredStockMap={restoredStockMap}
               vehicle={{ brand: watch("brand"), model: watch("model") }}
             >
-              <p className="text-primary cursor-pointer text-lg font-semibold whitespace-nowrap sm:text-xl md:text-[22px]">
+              <button
+                type="button"
+                className="text-primary cursor-pointer text-lg font-semibold whitespace-nowrap sm:text-xl md:text-[22px]"
+              >
                 + เพิ่มรายการซ่อม
-              </p>
+              </button>
             </AddRepairItemDialog>
           </div>
         )}

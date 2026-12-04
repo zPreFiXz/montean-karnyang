@@ -5,7 +5,7 @@ import usePaperFit, {
   PAPER_HEIGHT_MM,
   PAPER_WIDTH_MM,
 } from "@/hooks/usePaperFit";
-import { X, Printer, Download, LoaderCircle } from "lucide-react";
+import { Printer, Download, LoaderCircle } from "lucide-react";
 import FormButton from "@/components/forms/FormButton";
 import ReceiptPaper from "@/components/receipt/ReceiptPaper";
 import {
@@ -26,12 +26,7 @@ import {
   receiptPageCount,
 } from "@/utils/receipt";
 import JobSheetPaper from "@/components/receipt/JobSheetPaper";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { printRepairReceipt, renderRepairImages } from "@/api/repair";
 import { isSaleRepair, isNoVehicleRepair } from "@/utils/repairDisplay";
@@ -39,6 +34,9 @@ import { DEPOSIT_NOTE_MAX } from "@/utils/schemas";
 import { Input } from "@/components/ui/input";
 import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
+import ToggleSwitch from "@/components/ui/ToggleSwitch";
+import PillButton from "@/components/ui/PillButton";
+import DialogTitleBar from "@/components/dialogs/DialogTitleBar";
 
 const downloadPng = (base64, fileName) => {
   const bytes = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
@@ -310,40 +308,27 @@ const ReceiptPreviewDialog = ({
         // ไม่งั้น Radix จะโฟกัสปุ่มกากบาทแล้วขึ้นกรอบไฮไลท์ตั้งแต่เปิด
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <div className="receipt-chrome relative mt-4 mb-2 flex min-h-11 flex-shrink-0 items-center justify-center px-16">
-          <DialogTitle className="font-athiti text-subtle-dark text-center text-[22px] font-medium md:text-2xl">
-            {docType === "job"
+        <DialogTitleBar
+          title={
+            docType === "job"
               ? "ตัวอย่างใบสั่งซ่อม"
-              : `ตัวอย่าง${previewTitle(docRepair)}`}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            ตัวอย่างใบเสร็จก่อนพิมพ์
-          </DialogDescription>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            aria-label="ปิดหน้าต่าง"
-            className="absolute top-1/2 right-5 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/5"
-          >
-            <X size={20} className="text-subtle-dark" />
-          </button>
-        </div>
+              : `ตัวอย่าง${previewTitle(docRepair)}`
+          }
+          description="ตัวอย่างใบเสร็จก่อนพิมพ์"
+          onClose={() => onOpenChange(false)}
+          className="receipt-chrome mb-2"
+        />
 
         {docTabs.length > 0 && (
           <div className="receipt-chrome mx-4 mb-2 flex justify-center gap-2">
             {docTabs.map((tab) => (
-              <button
+              <PillButton
                 key={tab.id}
-                type="button"
+                active={docType === tab.id}
                 onClick={() => setDocType(tab.id)}
-                className={`font-athiti h-9.5 flex-1 cursor-pointer rounded-[20px] border text-lg font-semibold duration-300 md:text-xl ${
-                  docType === tab.id
-                    ? "bg-primary text-surface border-transparent"
-                    : "border-subtle-light text-subtle-dark bg-surface"
-                }`}
               >
                 {tab.label}
-              </button>
+              </PillButton>
             ))}
           </div>
         )}
@@ -421,32 +406,12 @@ const ReceiptPreviewDialog = ({
             ]
               .filter((item) => item.visible)
               .map((item) => (
-                <button
+                <ToggleSwitch
                   key={item.label}
-                  type="button"
-                  onClick={item.onToggle}
-                  aria-pressed={item.value}
-                  className="font-athiti flex cursor-pointer items-center gap-2"
-                >
-                  <span
-                    className={`flex h-5.5 w-9.5 shrink-0 items-center rounded-full p-[3px] transition-colors duration-300 ${
-                      item.value ? "bg-primary" : "bg-gray-300"
-                    }`}
-                  >
-                    <span
-                      className={`bg-surface h-4 w-4 rounded-full transition-transform duration-300 ${
-                        item.value ? "translate-x-4" : "translate-x-0"
-                      }`}
-                    />
-                  </span>
-                  <span
-                    className={`text-lg font-medium md:text-xl ${
-                      item.value ? "text-primary" : "text-subtle-dark"
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                </button>
+                  checked={item.value}
+                  onChange={item.onToggle}
+                  label={item.label}
+                />
               ))}
           </div>
         )}

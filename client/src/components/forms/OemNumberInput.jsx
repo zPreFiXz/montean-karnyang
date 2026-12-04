@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import { useFieldArray } from "react-hook-form";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import FieldErrorList from "@/components/forms/FieldErrorList";
 import CollapsibleRow from "@/components/ui/CollapsibleRow";
-import { scrollToNewRow } from "@/utils/scrollToNewRow";
+import { scrollToNewRow } from "@/utils/scroll";
+import AddRowButton from "@/components/forms/AddRowButton";
 
 // รหัสอะไหล่แท้ (รหัสศูนย์) กรอกกี่รหัสก็ได้หรือไม่กรอกเลย เริ่มที่ไม่มีแถว กดเพิ่มทีละรหัส
 // แถวแบบเดียวกับช่องสัปดาห์/ปีผลิตของยาง (TireLotInput)
@@ -82,17 +83,13 @@ const OemNumberInput = ({ control, register, errors }) => {
       >
         {/* overflow-hidden ตลอด ไม่งั้นตอนกางเนื้อหาดันความสูงเต็มทันทีแทนที่จะค่อยๆ กาง */}
         <div className={`overflow-hidden ${fields.length > 0 ? "pt-3" : ""}`}>
-          <button
-            type="button"
+          <AddRowButton
             onClick={() => {
               append({ number: "" });
               scrollToNewRow(() => rowRefs.current[fields.length]);
             }}
-            className="text-subtle-light flex h-[41px] w-full cursor-pointer items-center justify-center gap-2 rounded-[20px] border-2 border-dashed border-gray-300 text-lg font-medium transition-colors duration-200 hover:border-gray-400 hover:bg-gray-50 md:text-xl"
-          >
-            <Plus className="h-5 w-5" />
-            เพิ่มรหัสอะไหล่แท้
-          </button>
+            label="เพิ่มรหัสอะไหล่แท้"
+          />
         </div>
       </div>
       <FieldErrorList className="mt-1.5" messages={[rowErrors?.message]} />

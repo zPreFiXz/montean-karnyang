@@ -17,7 +17,7 @@ import { isPerSide } from "@/utils/suspension";
 import { oilUseLineName, oilUsesOf } from "@/utils/oil";
 import { getProductName, stepOf } from "@/utils/billItems";
 import { toastError } from "@/utils/handleError";
-import { scrollToNewRow } from "@/utils/scrollToNewRow";
+import { scrollToNewRow } from "@/utils/scroll";
 import { withViewTransition } from "@/utils/viewTransition";
 
 const isSameStockItem = (a, b) =>

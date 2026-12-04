@@ -5,6 +5,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import FormButton from "@/components/forms/FormButton";
 import { getStatusInfo } from "@/constants/repairStatus";
 import { getRepairDialogSubtitle, getRepairTitle } from "@/utils/repairDisplay";
+import CancelButton from "@/components/forms/CancelButton";
 
 // ถอยสถานะได้หลายขั้น เลือกสถานะแล้วกดยืนยัน เลขที่เอกสารกับสต็อกไม่เปลี่ยน
 // หน้าตาแบบหน้าต่างแก้ไขอื่นในโปรเจค (DepositDialog) ตัวเลือกเป็นการ์ดแถวเดียวแบบ OrganizationTypeDialog
@@ -130,14 +131,7 @@ const StatusRevertDialog = ({
 
         <div className="flex-shrink-0 px-5 py-4">
           <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
-            >
-              ยกเลิก
-            </button>
+            <CancelButton onClick={onClose} disabled={isSaving} />
             <FormButton
               label="ยืนยัน"
               isLoading={isSaving}

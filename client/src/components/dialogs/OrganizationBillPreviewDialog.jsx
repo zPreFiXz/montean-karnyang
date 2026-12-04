@@ -5,21 +5,20 @@ import usePaperFit, {
   PAPER_HEIGHT_MM,
   PAPER_WIDTH_MM,
 } from "@/hooks/usePaperFit";
-import { X, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 import FormButton from "@/components/forms/FormButton";
 import CreditSummaryPaper from "@/components/receipt/CreditSummaryPaper";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { peekOrganizationBillNo, printOrganizationBill } from "@/api/customer";
 import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
 import { billSheets, byDeliveryNo, purchaseTotalOf } from "@/utils/receipt";
 import { formatMonth, monthKey } from "@/utils/formats";
+import ToggleSwitch from "@/components/ui/ToggleSwitch";
+import CancelButton from "@/components/forms/CancelButton";
+import PillButton from "@/components/ui/PillButton";
+import DialogTitleBar from "@/components/dialogs/DialogTitleBar";
 
 // แสดงรายการอะไหล่หรือแถวละบิล จำแยกตามลูกค้าในเครื่องนี้ ร้านที่ต้องการแบบเต็มไม่ต้องเปิดทุกครั้ง
 const ITEMIZED_KEY = (customerId) => `org-bill-itemized-${customerId}`;
@@ -159,24 +158,14 @@ const OrganizationBillPreviewDialog = ({
         showCloseButton={false}
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <div className="receipt-chrome relative mt-4 mb-2 flex min-h-11 flex-shrink-0 items-center justify-center px-16">
-          <DialogTitle className="font-athiti text-subtle-dark text-center text-[22px] font-medium md:text-2xl">
-            ตัวอย่างใบวางบิล
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            สรุปบิลที่ค้างชำระของลูกค้ารายนี้
-          </DialogDescription>
-          <button
-            onClick={() => onOpenChange(false)}
-            aria-label="ปิดหน้าต่าง"
-            className="absolute top-1/2 right-5 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/5"
-          >
-            <X size={20} className="text-subtle-dark" />
-          </button>
-        </div>
+        <DialogTitleBar
+          title="ตัวอย่างใบวางบิล"
+          description="สรุปบิลที่ค้างชำระของลูกค้ารายนี้"
+          onClose={() => onOpenChange(false)}
+          className="receipt-chrome mb-2"
+        />
 
-        {/* สวิตช์แบบเดียวกับหน้าตัวอย่างใบเสร็จ (แสดงข้อมูลลูกค้า) */}
-        {/* ปุ่มแบบเดียวกับแถวเลือกเอกสารในหน้าตัวอย่างใบเสร็จ หลายเดือนจนเกินจอเลื่อนดูได้ */}
+        {/* หลายเดือนจนเกินจอเลื่อนดูได้ */}
         {showMonthPicker && (
           // ระยะขอบอยู่ในแถวด้านใน ไม่งั้นเลื่อนสุดขวาแล้วปุ่มสุดท้ายชิดขอบหน้าต่าง
           <div className="receipt-chrome scrollbar-hide mb-2 scroll-px-4 overflow-x-auto">
@@ -188,9 +177,9 @@ const OrganizationBillPreviewDialog = ({
                   label: formatMonth(`${key}-01`),
                 })),
               ].map((option) => (
-                <button
+                <PillButton
                   key={option.id || "all"}
-                  type="button"
+                  active={pickedMonth === option.id}
                   onClick={(e) => {
                     setPickedMonth(option.id);
                     // ปุ่มที่โดนตัดอยู่ขอบจอ เลื่อนให้เห็นทั้งปุ่ม
@@ -201,14 +190,10 @@ const OrganizationBillPreviewDialog = ({
                     });
                   }}
                   aria-pressed={pickedMonth === option.id}
-                  className={`font-athiti h-9.5 flex-1 shrink-0 cursor-pointer rounded-[20px] border px-4 text-lg font-semibold whitespace-nowrap duration-300 md:text-xl ${
-                    pickedMonth === option.id
-                      ? "bg-primary text-surface border-transparent"
-                      : "border-subtle-light text-subtle-dark bg-surface"
-                  }`}
+                  className="shrink-0 px-4 whitespace-nowrap"
                 >
                   {option.label}
-                </button>
+                </PillButton>
               ))}
             </div>
           </div>
@@ -216,32 +201,11 @@ const OrganizationBillPreviewDialog = ({
 
         {canItemize && (
           <div className="receipt-chrome mx-4 mb-2 flex justify-center">
-            <button
-              type="button"
-              onClick={toggleItemized}
-              role="switch"
-              aria-checked={itemized}
-              className="font-athiti flex cursor-pointer items-center gap-2"
-            >
-              <span
-                className={`flex h-5.5 w-9.5 shrink-0 items-center rounded-full p-[3px] transition-colors duration-300 ${
-                  itemized ? "bg-primary" : "bg-gray-300"
-                }`}
-              >
-                <span
-                  className={`bg-surface h-4 w-4 rounded-full transition-transform duration-300 ${
-                    itemized ? "translate-x-4" : "translate-x-0"
-                  }`}
-                />
-              </span>
-              <span
-                className={`text-lg font-medium md:text-xl ${
-                  itemized ? "text-primary" : "text-subtle-dark"
-                }`}
-              >
-                แสดงรายการอะไหล่
-              </span>
-            </button>
+            <ToggleSwitch
+              checked={itemized}
+              onChange={toggleItemized}
+              label="แสดงรายการอะไหล่"
+            />
           </div>
         )}
 
@@ -288,13 +252,7 @@ const OrganizationBillPreviewDialog = ({
 
         <div className="receipt-chrome flex-shrink-0 px-5 pt-2 pb-4">
           <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold md:text-xl"
-            >
-              ปิด
-            </button>
+            <CancelButton onClick={() => onOpenChange(false)} label="ปิด" />
             <FormButton
               label={
                 <div className="flex items-center justify-center gap-2">

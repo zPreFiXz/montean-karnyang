@@ -9,7 +9,7 @@ import {
   formatPriceRange,
   formatQuantity,
 } from "@/utils/formats";
-import { tracksStock } from "@/utils/stock";
+import { tracksStock } from "@/utils/inventoryItem";
 import { isPartLikeItem, isDiscountItem } from "@/constants/services";
 import { SparePart } from "@/components/icons/Icons";
 import { isTireCategoryName, USED_TIRE_CATEGORY } from "@/constants/categories";

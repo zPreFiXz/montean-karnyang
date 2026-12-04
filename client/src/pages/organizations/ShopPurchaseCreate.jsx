@@ -18,8 +18,8 @@ import {
 import { allowsDecimalQuantity, tracksTireLots } from "@/constants/categories";
 import { getProductName } from "@/utils/billItems";
 import { shopPurchaseSchema } from "@/utils/schemas";
-import { scrollToNewRow } from "@/utils/scrollToNewRow";
-import { toLocalDateKey } from "@/utils/date";
+import { scrollToNewRow } from "@/utils/scroll";
+import { toLocalDateKey } from "@/utils/formats";
 import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
 import {

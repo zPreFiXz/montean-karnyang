@@ -16,6 +16,8 @@ import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
 import useAuthStore from "@/stores/useAuthStore";
 import { formatCurrency } from "@/utils/formats";
+import ToggleSwitch from "@/components/ui/ToggleSwitch";
+import CancelButton from "@/components/forms/CancelButton";
 
 // ต้องตรงกับ partLabelSchema ฝั่งเซิร์ฟเวอร์
 const MAX_COPIES = 10;
@@ -381,38 +383,18 @@ const PartLabelDialog = ({ part, open, onOpenChange, onCostSaved }) => {
                 <p className="text-status-progress mt-2 flex items-start gap-1.5 text-base font-medium md:text-lg">
                   <AlertTriangle className="mt-1 h-4 w-4 shrink-0" />
                   {storedCost == null
-                    ? "ยังไม่มีราคาต้นทุน"
+                    ? "ไม่มีราคาต้นทุน"
                     : `ราคาต้นทุนเดิม ${formatCurrency(storedCost)}`}
                 </p>
               )}
               {canSaveCost && (
-                // สวิตช์แบบเดียวกับ "ค้างตั้งศูนย์" ในบิล เริ่มที่ปิด ต้องตั้งใจกดเองถึงจะบันทึก
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={saveCost}
-                  onClick={() => setSaveCost((value) => !value)}
-                  className="mt-2 flex cursor-pointer items-center gap-2 text-left"
-                >
-                  <span
-                    className={`flex h-5.5 w-9.5 shrink-0 items-center rounded-full p-[3px] transition-colors duration-300 ${
-                      saveCost ? "bg-primary" : "bg-gray-300"
-                    }`}
-                  >
-                    <span
-                      className={`bg-surface h-4 w-4 rounded-full transition-transform duration-300 ${
-                        saveCost ? "translate-x-4" : "translate-x-0"
-                      }`}
-                    />
-                  </span>
-                  <span
-                    className={`text-lg font-medium md:text-xl ${
-                      saveCost ? "text-primary" : "text-subtle-dark"
-                    }`}
-                  >
-                    {`บันทึกราคาต้นทุนใหม่ ${formatCurrency(Number(costText))}`}
-                  </span>
-                </button>
+                // เริ่มที่ปิด ต้องตั้งใจกดเองถึงจะบันทึก
+                <ToggleSwitch
+                  checked={saveCost}
+                  onChange={() => setSaveCost((value) => !value)}
+                  label={`บันทึกราคาต้นทุนใหม่ ${formatCurrency(Number(costText))}`}
+                  className="mt-2"
+                />
               )}
             </div>
           </div>
@@ -420,14 +402,10 @@ const PartLabelDialog = ({ part, open, onOpenChange, onCostSaved }) => {
 
         <div className="flex-shrink-0 px-5 py-4">
           <div className="flex gap-4">
-            <button
-              type="button"
+            <CancelButton
               onClick={() => onOpenChange(false)}
               disabled={isPrinting}
-              className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
-            >
-              ยกเลิก
-            </button>
+            />
             <FormButton
               label={
                 isPrinting ? (

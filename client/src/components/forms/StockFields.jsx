@@ -2,6 +2,7 @@ import FormInput from "@/components/forms/FormInput";
 import FieldErrorList from "@/components/forms/FieldErrorList";
 import TireLotInput from "@/components/forms/TireLotInput";
 import { quantityInputProps } from "@/utils/numberInput";
+import ToggleSwitch from "@/components/ui/ToggleSwitch";
 
 // ยางไม่มีช่องจำนวนสต็อก (คิดจากผลรวมล็อต) สต็อกขั้นต่ำจึงอยู่เต็มแถวไปเลย
 // onToggleUnlimited ไม่ส่งมา = ตั้งไม่จำกัดไม่ได้ (ยาง)
@@ -46,34 +47,13 @@ const StockFields = ({
 
   return (
     <div className="mt-4 px-5">
-      {/* สวิตช์แบบเดียวกับ "บันทึกราคาต้นทุนใหม่" ในหน้าต่างพิมพ์ฉลาก */}
       {onToggleUnlimited && (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={unlimited}
-          onClick={onToggleUnlimited}
-          className={`font-athiti flex cursor-pointer items-center gap-2 text-left ${unlimited ? "" : "mb-2"}`}
-        >
-          <span
-            className={`flex h-5.5 w-9.5 shrink-0 items-center rounded-full p-[3px] transition-colors duration-300 ${
-              unlimited ? "bg-primary" : "bg-gray-300"
-            }`}
-          >
-            <span
-              className={`bg-surface h-4 w-4 rounded-full transition-transform duration-300 ${
-                unlimited ? "translate-x-4" : "translate-x-0"
-              }`}
-            />
-          </span>
-          <span
-            className={`text-lg font-medium md:text-xl ${
-              unlimited ? "text-primary" : "text-subtle-dark"
-            }`}
-          >
-            ไม่นับสต็อก
-          </span>
-        </button>
+        <ToggleSwitch
+          checked={unlimited}
+          onChange={onToggleUnlimited}
+          label="ไม่นับสต็อก"
+          className={unlimited ? "" : "mb-2"}
+        />
       )}
       {!unlimited && (
         <div className="grid grid-cols-2 gap-2">

@@ -20,7 +20,7 @@ import ItemImage from "@/components/ui/ItemImage";
 import VehicleModelReportDialog from "@/components/dialogs/VehicleModelReportDialog";
 import RepairItemDetailDialog from "@/components/dialogs/RepairItemDetailDialog";
 import { useReopenStockItem } from "@/hooks/useReopenStockItem";
-import { useScrollRestoration } from "@/utils/scrollPosition";
+import { useScrollRestoration } from "@/utils/scroll";
 import useInventoryPreview, {
   inventoryRefOf,
 } from "@/hooks/useInventoryPreview";

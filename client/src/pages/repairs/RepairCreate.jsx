@@ -14,7 +14,7 @@ import FormInput from "@/components/forms/FormInput";
 import AddRepairItemDialog from "@/components/dialogs/AddRepairItemDialog";
 import EditRepairItemDialog from "@/components/dialogs/EditRepairItemDialog";
 import ConfirmDialog from "@/components/dialogs/ConfirmDialog";
-import { scrollToNewRow } from "@/utils/scrollToNewRow";
+import { scrollToNewRow } from "@/utils/scroll";
 import BillTotal from "@/components/bill/BillTotal";
 import CustomerInfoSection from "@/components/bill/CustomerInfoSection";
 import VehicleFields from "@/components/bill/VehicleFields";
@@ -33,7 +33,7 @@ import {
 } from "@/utils/repairItemGroups";
 import useBillNavigation from "@/hooks/useBillNavigation";
 import useVehicleModels from "@/hooks/useVehicleModels";
-import { focusFirstInvalid } from "@/utils/focusInvalidField";
+import { focusFirstInvalid } from "@/utils/formErrors";
 import { EMPTY_FORM, SUBMIT_FEEDBACK_MS } from "@/constants/billForm";
 import useBillItems from "@/hooks/useBillItems";
 import { getProductName } from "@/utils/billItems";
@@ -443,9 +443,12 @@ const RepairCreate = () => {
         vehicle={{ brand: watch("brand"), model: watch("model") }}
         listName={isSale ? "รายการอะไหล่" : "รายการซ่อม"}
       >
-        <p className="text-primary cursor-pointer text-lg font-semibold md:text-xl">
+        <button
+          type="button"
+          className="text-primary cursor-pointer text-lg font-semibold md:text-xl"
+        >
           {isSale ? "+ เพิ่มอะไหล่" : "+ เพิ่มรายการซ่อม"}
-        </p>
+        </button>
       </AddRepairItemDialog>
     </div>
   );

@@ -50,11 +50,11 @@ import { toast } from "sonner";
 import { getInventory } from "@/api/inventory";
 import { useReopenStockItem } from "@/hooks/useReopenStockItem";
 import RepairItemDetailDialog from "@/components/dialogs/RepairItemDetailDialog";
-import RepairDetailCustomer from "@/components/repair-detail/RepairDetailCustomer";
-import RepairDetailPayment from "@/components/repair-detail/RepairDetailPayment";
+import RepairDetailCustomer from "@/components/repairDetail/RepairDetailCustomer";
+import RepairDetailPayment from "@/components/repairDetail/RepairDetailPayment";
 import { invalidateChequeBanks } from "@/hooks/useChequeBankOptions";
-import RepairDetailTimeline from "@/components/repair-detail/RepairDetailTimeline";
-import RepairDetailItems from "@/components/repair-detail/RepairDetailItems";
+import RepairDetailTimeline from "@/components/repairDetail/RepairDetailTimeline";
+import RepairDetailItems from "@/components/repairDetail/RepairDetailItems";
 import { toastError } from "@/utils/handleError";
 import { countDisplayedItems } from "@/utils/repairItemGroups";
 import {
@@ -1002,7 +1002,7 @@ const RepairDetail = () => {
                     type="button"
                     onClick={() => setDepositAction(id)}
                     aria-pressed={isActive}
-                    className={`flex h-[52px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 duration-300 ${
+                    className={`flex h-13 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 duration-300 ${
                       isActive
                         ? "border-primary bg-primary/5"
                         : "border-gray-200 bg-gray-50"

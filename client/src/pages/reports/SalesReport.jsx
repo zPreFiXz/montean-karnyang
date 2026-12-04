@@ -1,14 +1,12 @@
 import { useState, useEffect } from "react";
 import { toastError } from "@/utils/handleError";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import {
-  saveScrollPosition,
-  useScrollRestoration,
-} from "@/utils/scrollPosition";
+import { saveScrollPosition, useScrollRestoration } from "@/utils/scroll";
 import {
   LoaderCircle,
   TrendingUp,
   Wrench as WrenchOutline,
+  ShoppingBag,
 } from "lucide-react";
 import CarCard from "@/components/cards/CarCard";
 import OutlineCardIcon from "@/components/icons/OutlineCardIcon";
@@ -21,7 +19,6 @@ import {
 import { listRepairs } from "@/api/repair";
 import BrandIcons from "@/components/icons/BrandIcons";
 import { Paid } from "@/components/icons/Icons";
-import { ShoppingBag } from "lucide-react";
 import { ALL_PAYMENT_METHODS } from "@/constants/paymentMethods";
 import { entryBadgeOf, salesEntriesOf } from "@/utils/salesEntries";
 import {

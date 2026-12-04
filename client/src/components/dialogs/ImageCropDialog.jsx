@@ -4,11 +4,15 @@ import { ZoomIn, ZoomOut } from "lucide-react";
 import DialogTitleBar from "@/components/dialogs/DialogTitleBar";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import FormButton from "@/components/forms/FormButton";
-import { cropToSquareFile } from "@/utils/cropImage";
+import { cropToSquareFile } from "@/utils/image";
+import CancelButton from "@/components/forms/CancelButton";
 
 // ซูมออกต่ำกว่า 1 ได้ รูปยาวๆ จะเห็นครบทั้งชิ้น ส่วนที่เกินรูปเติมพื้นขาว
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
+// ลากมาใกล้กึ่งกลางไม่เกินเท่านี้ (px บนจอ) ดูดเข้ากลางให้เอง
+const SNAP_DISTANCE = 8;
+const snapToCenter = (value) => (Math.abs(value) <= SNAP_DISTANCE ? 0 : value);
 
 // วาดแถบเองทุกเครื่องหน้าตาเท่ากัน ส่วนที่ผ่านมาแล้วเป็นสีน้ำเงิน ปุ่มกลมขาวขอบน้ำเงิน
 // ต้องเขียนคลาสเต็มทุกตัว Tailwind หาคลาสที่ประกอบจากตัวแปรไม่เจอ
@@ -18,7 +22,7 @@ const SLIDER_CLASS =
   "[&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-primary [&::-moz-range-thumb]:bg-surface [&::-moz-range-thumb]:shadow-md";
 
 // ครอบตัดรูปเป็นสี่เหลี่ยมจัตุรัสก่อนใช้ รูปในการ์ดและหน้ารายละเอียดจะได้ไม่ถูกตัดหรือมีขอบ
-// source = { file, url } ของรูปที่เลือก onDone(ไฟล์ที่ครอปแล้ว)
+// source = { file, url } ของรูปที่เลือก onDone(ไฟล์ที่ครอบตัดแล้ว)
 const ImageCropDialog = ({ source, onCancel, onDone }) => {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -70,11 +74,30 @@ const ImageCropDialog = ({ source, onCancel, onDone }) => {
                 // กรอบครอปเต็มกล่อง รูปเต็มกรอบตั้งแต่แรก ซูมออกแล้วเห็นพื้นขาวเท่ากับรูปที่ได้จริง
                 objectFit="cover"
                 showGrid={false}
-                onCropChange={setCrop}
+                onCropChange={({ x, y }) =>
+                  setCrop({ x: snapToCenter(x), y: snapToCenter(y) })
+                }
                 onZoomChange={setZoom}
                 onCropComplete={(_, pixels) => setArea(pixels)}
               />
             )}
+            {/* เส้นกึ่งกลาง กรอบครอบตัดเต็มกล่องจึงวางที่กลางกล่องได้เลย ดูดเข้ากลางแล้วเส้นเข้มขึ้น */}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-y-0 left-1/2 z-10 border-l ${
+                crop.x === 0
+                  ? "border-primary border-solid"
+                  : "border-primary/60 border-dashed"
+              }`}
+            />
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-x-0 top-1/2 z-10 border-t ${
+                crop.y === 0
+                  ? "border-primary border-solid"
+                  : "border-primary/60 border-dashed"
+              }`}
+            />
           </div>
 
           <div className="mt-4 flex shrink-0 items-center gap-3 rounded-lg bg-gray-50 p-4">
@@ -100,14 +123,7 @@ const ImageCropDialog = ({ source, onCancel, onDone }) => {
 
         <div className="flex-shrink-0 px-5 py-4">
           <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={onCancel}
-              disabled={isSaving}
-              className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
-            >
-              ยกเลิก
-            </button>
+            <CancelButton onClick={onCancel} disabled={isSaving} />
             <FormButton
               label="ใช้รูปนี้"
               isLoading={isSaving}

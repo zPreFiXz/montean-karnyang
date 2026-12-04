@@ -26,6 +26,7 @@ import {
   alignmentNoteOf,
 } from "@/constants/services";
 import ItemImage from "@/components/ui/ItemImage";
+import ToggleSwitch from "@/components/ui/ToggleSwitch";
 
 const stop = (handler) => (e) => {
   e.stopPropagation();
@@ -222,41 +223,18 @@ const BillItemRows = ({ bill, onRowClick, transitionPrefix, marker }) => {
                         {alignmentNoteOf(item)}
                       </span>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={stop(() =>
+                      // สวิตช์บอกสถานะอยู่แล้ว ข้อความเต็มอยู่บนใบเสร็จ
+                      <ToggleSwitch
+                        checked={!!item.alignmentDeferred}
+                        onChange={stop(() =>
                           bill.toggleAlignmentDeferred(index),
                         )}
                         disabled={isReordering}
-                        aria-pressed={!!item.alignmentDeferred}
-                        className="flex min-w-0 cursor-pointer items-center gap-1.5 disabled:cursor-default"
-                      >
-                        <span
-                          className={`flex h-5.5 w-9.5 shrink-0 items-center rounded-full p-[3px] transition-colors duration-300 ${
-                            item.alignmentDeferred
-                              ? "bg-status-progress"
-                              : "bg-gray-300"
-                          }`}
-                        >
-                          <span
-                            className={`bg-surface h-4 w-4 rounded-full transition-transform duration-300 ${
-                              item.alignmentDeferred
-                                ? "translate-x-4"
-                                : "translate-x-0"
-                            }`}
-                          />
-                        </span>
-                        <span
-                          className={`truncate text-base font-semibold md:text-lg ${
-                            item.alignmentDeferred
-                              ? "text-status-progress"
-                              : "text-subtle-dark"
-                          }`}
-                        >
-                          {/* สวิตช์บอกสถานะอยู่แล้ว ข้อความคงเดิมแบบสวิตช์อื่น ข้อความเต็มอยู่บนใบเสร็จ */}
-                          ค้างตั้งศูนย์
-                        </span>
-                      </button>
+                        label="ค้างตั้งศูนย์"
+                        tone="progress"
+                        textClass="truncate text-base font-semibold md:text-lg"
+                        className="min-w-0"
+                      />
                     )}
                   </div>
                 ) : (

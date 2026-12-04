@@ -24,10 +24,7 @@ import { getStatusInfo } from "@/constants/repairStatus";
 import { organizationIcon, organizationLabel } from "@/constants/organizations";
 import { formatCurrency, formatMonth, monthKey } from "@/utils/formats";
 import { toastError } from "@/utils/handleError";
-import {
-  useScrollRestoration,
-  useScrollTracking,
-} from "@/utils/scrollPosition";
+import { useScrollRestoration, useScrollTracking } from "@/utils/scroll";
 
 const statusBgOf = (status) => {
   switch (status) {

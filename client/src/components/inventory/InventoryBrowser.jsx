@@ -35,6 +35,7 @@ import {
   familyPriceRange,
   isFamilyCard,
 } from "@/utils/serviceFamilies";
+import ToggleSwitch from "@/components/ui/ToggleSwitch";
 
 // จำผลค้นล่าสุดไว้นอกคอมโพเนนต์ กลับเข้าหน้าคลังจะได้มีของโชว์ตั้งแต่เฟรมแรก
 const inventoryCache = new Map();
@@ -572,31 +573,13 @@ const InventoryBrowser = ({
       />
 
       {hasVehicleFilter && (
-        <button
-          type="button"
-          onClick={() => setOnlyMatchingVehicle((v) => !v)}
-          aria-pressed={onlyMatchingVehicle}
-          className="mt-4 flex cursor-pointer items-center gap-2 self-start"
-        >
-          <span
-            className={`flex h-5.5 w-9.5 shrink-0 items-center rounded-full p-[3px] duration-300 ${
-              onlyMatchingVehicle ? "bg-primary" : "bg-gray-300"
-            }`}
-          >
-            <span
-              className={`bg-surface h-4 w-4 rounded-full duration-300 ${
-                onlyMatchingVehicle ? "translate-x-4" : "translate-x-0"
-              }`}
-            />
-          </span>
-          <span
-            className={`truncate text-base font-medium md:text-lg ${
-              onlyMatchingVehicle ? "text-primary" : "text-subtle-dark"
-            }`}
-          >
-            เฉพาะ {vehicle.brand} {vehicle.model}
-          </span>
-        </button>
+        <ToggleSwitch
+          checked={onlyMatchingVehicle}
+          onChange={() => setOnlyMatchingVehicle((v) => !v)}
+          label={`เฉพาะ ${vehicle.brand} ${vehicle.model}`}
+          textClass="truncate text-base font-medium md:text-lg"
+          className="mt-4 self-start"
+        />
       )}
 
       {isTireCategoryName(activeCategory) && (

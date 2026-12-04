@@ -17,6 +17,7 @@ import { editNamePriceSchemaFor } from "@/utils/schemas";
 import { formatCurrency } from "@/utils/formats";
 import ItemImage from "@/components/ui/ItemImage";
 import { SparePart } from "@/components/icons/Icons";
+import CancelButton from "@/components/forms/CancelButton";
 
 const EditRepairItemDialog = ({
   isOpen,
@@ -240,13 +241,7 @@ const EditRepairItemDialog = ({
 
         <div className="flex-shrink-0 px-5 py-4">
           <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
-            >
-              ยกเลิก
-            </button>
+            <CancelButton onClick={handleCancel} />
             <button
               type="submit"
               onClick={handleSubmit(onSubmit)}

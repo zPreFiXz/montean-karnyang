@@ -1,18 +1,11 @@
 import { useState, useRef } from "react";
 import InventoryBrowser from "@/components/inventory/InventoryBrowser";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { X } from "lucide-react";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import ItemPreviewDialog from "@/components/dialogs/ItemPreviewDialog";
 import StockAddDialog from "@/components/dialogs/StockAddDialog";
 import ServiceFamilyPickDialog from "@/components/dialogs/ServiceFamilyPickDialog";
 import { isFamilyCard } from "@/utils/serviceFamilies";
+import DialogTitleBar from "@/components/dialogs/DialogTitleBar";
 
 const AddRepairItemDialog = ({
   children,
@@ -102,22 +95,11 @@ const AddRepairItemDialog = ({
           e.preventDefault();
         }}
       >
-        <DialogHeader className="relative mt-4 flex min-h-11 flex-shrink-0 items-center justify-center px-16">
-          <DialogTitle className="font-athiti text-subtle-dark text-center text-[22px] font-medium md:text-2xl">
-            เลือกอะไหล่หรือบริการ
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {`เลือกอะไหล่หรือบริการที่ต้องการเพิ่มลงใน${listName}`}
-          </DialogDescription>
-          <button
-            onClick={() => setIsDialogOpen(false)}
-            autoFocus={false}
-            aria-label="ปิดหน้าต่าง"
-            className="absolute top-1/2 right-5 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/5"
-          >
-            <X size={20} className="text-subtle-dark" />
-          </button>
-        </DialogHeader>
+        <DialogTitleBar
+          title="เลือกอะไหล่หรือบริการ"
+          description={`เลือกอะไหล่หรือบริการที่ต้องการเพิ่มลงใน${listName}`}
+          onClose={() => setIsDialogOpen(false)}
+        />
 
         <div className="font-athiti flex flex-1 flex-col overflow-y-auto px-5 pt-1 pb-4">
           <InventoryBrowser

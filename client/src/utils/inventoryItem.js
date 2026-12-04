@@ -1,5 +1,4 @@
 import { formatQuantity } from "@/utils/formats";
-import { tracksStock } from "@/utils/stock";
 import { dotOrderKey } from "@/utils/tireLot";
 
 // รวมล็อต DOT เดียวกัน เรียงเก่าไปใหม่ (DOT 4 หลักคือ WWYY เช่น 0126 = สัปดาห์ 1 ปี 2026)
@@ -48,3 +47,7 @@ export const stockStatusOf = (item, isOilKit) => {
   }
   return { tone: "ok", label: `สต็อกปกติ | จำนวน ${amount}` };
 };
+
+// สต็อกขั้นต่ำเป็น 0 = อะไหล่ที่ซื้อจากร้านอะไหล่มาใช้เลย ไม่ได้เก็บไว้ในร้าน
+// เหลือ 0 จึงเป็นสภาวะปกติของมัน ไม่ใช่ของหมด — ไม่ต้องเตือน และต้องเบิกลงบิลซ่อมได้ตามปกติ
+export const tracksStock = (minStockLevel) => Number(minStockLevel) > 0;

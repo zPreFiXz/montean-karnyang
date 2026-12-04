@@ -110,3 +110,13 @@ export function formatPlate(plateNumber) {
   const parts = text.split(/[\s-]+/).filter(Boolean);
   return parts.length > 1 ? parts.join("-") : text;
 }
+
+// helper วันที่แบบเขตเวลาไทย: ห้ามใช้ toISOString().split("T")[0]
+// เพราะ toISOString เป็น UTC ทำให้ข้อมูลช่วงค่ำถูกจัดเข้าวันถัดไป/ก่อนหน้า
+
+const BANGKOK_DATE_FORMAT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Bangkok",
+});
+
+export const toLocalDateKey = (date = new Date()) =>
+  BANGKOK_DATE_FORMAT.format(date instanceof Date ? date : new Date(date));

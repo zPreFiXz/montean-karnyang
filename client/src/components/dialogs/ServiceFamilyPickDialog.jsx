@@ -1,10 +1,10 @@
-import { Plus } from "lucide-react";
 import DialogTitleBar from "@/components/dialogs/DialogTitleBar";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import InventoryCard from "@/components/cards/InventoryCard";
 import { SERVICE_CATEGORY } from "@/constants/categories";
 import { isDefaultLaborItem } from "@/constants/services";
 import { onKeyActivate } from "@/utils/a11y";
+import AddRowButton from "@/components/forms/AddRowButton";
 
 // group = การ์ดหลักของกลุ่ม { family, members } เรียงไว้แล้ว ตัวพื้นฐานอยู่บนสุด onPick(บริการที่เลือก)
 // onAddNew ส่งมา = หน้าสต็อก (เปิดดู/แก้แต่ละรายการ และเพิ่มรายการใหม่ในกลุ่ม) ไม่ส่ง = เลือกลงบิล
@@ -54,17 +54,7 @@ const ServiceFamilyPickDialog = ({ group, onClose, onPick, onAddNew }) => (
             </div>
           );
         })}
-        {onAddNew && (
-          // ปุ่มเส้นประแบบช่องเพิ่มรายการในโปรเจค ฟอร์มเลือกกลุ่มนี้ไว้ให้แล้ว
-          <button
-            type="button"
-            onClick={onAddNew}
-            className="text-primary border-primary/40 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-4 py-3 text-lg font-semibold md:text-xl"
-          >
-            <Plus className="h-5 w-5" />
-            เพิ่มรายการ
-          </button>
-        )}
+        {onAddNew && <AddRowButton onClick={onAddNew} label="เพิ่มรายการ" />}
       </div>
     </DialogContent>
   </Dialog>

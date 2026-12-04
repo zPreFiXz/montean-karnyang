@@ -12,7 +12,12 @@ import {
   ShoppingBag,
   Wrench as WrenchOutline,
 } from "lucide-react";
-import { toLocalDateKey } from "@/utils/date";
+import {
+  toLocalDateKey,
+  formatCurrency,
+  formatDateWithWeekday,
+  formatTime,
+} from "@/utils/formats";
 import CarCard from "@/components/cards/CarCard";
 import OutlineCardIcon from "@/components/icons/OutlineCardIcon";
 import InventoryCard from "@/components/cards/InventoryCard";
@@ -21,18 +26,13 @@ import StatusCard from "@/components/cards/StatusCard";
 import AlertCountBadge from "@/components/cards/AlertCountBadge";
 import { listInventory } from "@/api/inventory";
 import { listCategories } from "@/api/category";
-import {
-  formatCurrency,
-  formatDateWithWeekday,
-  formatTime,
-} from "@/utils/formats";
 import useRepairStore from "@/stores/useRepairStore";
 import useAuthStore from "@/stores/useAuthStore";
 import { Success, Wrench, Paid } from "@/components/icons/Icons";
 import BrandIcons from "@/components/icons/BrandIcons";
 import { toastError } from "@/utils/handleError";
 import { onKeyActivate } from "@/utils/a11y";
-import { tracksStock } from "@/utils/stock";
+import { tracksStock } from "@/utils/inventoryItem";
 import { MANAGEMENT_LINKS, ADMIN_LINKS } from "@/constants/menu";
 import { roleLabel } from "@/utils/role";
 import {
@@ -44,10 +44,7 @@ import {
 } from "@/utils/repairDisplay";
 import { usePrefetchPages } from "@/routes/pageImports";
 import { useReopenStockItem } from "@/hooks/useReopenStockItem";
-import {
-  useScrollRestoration,
-  useScrollTracking,
-} from "@/utils/scrollPosition";
+import { useScrollRestoration, useScrollTracking } from "@/utils/scroll";
 
 // จำของที่โหลดไว้ กดย้อนกลับมาจะเลื่อนกลับไปที่เดิมได้ทันที
 let cachedInventory = null;

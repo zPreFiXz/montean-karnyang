@@ -17,6 +17,7 @@ import { quantityInputProps } from "@/utils/numberInput";
 import { isTireCategoryName, USED_TIRE_CATEGORY } from "@/constants/categories";
 import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
+import CancelButton from "@/components/forms/CancelButton";
 
 // เติมสต็อกจากหน้าต่างเลือกอะไหล่ตอนลงบิล (อะไหล่หมดสต็อก กดรูปบนการ์ด)
 // หน้าตาแบบหน้าต่างแก้ไขอื่น (DepositDialog): ป้ายชื่อ กล่องเทา ปุ่มยกเลิกกับปุ่มหลักด้านล่าง
@@ -145,14 +146,7 @@ const StockAddDialog = ({ item, onClose, onAdded }) => {
 
           <div className="flex-shrink-0 px-5 py-4">
             <div className="flex gap-4">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isSaving}
-                className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
-              >
-                ยกเลิก
-              </button>
+              <CancelButton onClick={onClose} disabled={isSaving} />
               <FormButton
                 type="submit"
                 label="เพิ่มสต็อก"

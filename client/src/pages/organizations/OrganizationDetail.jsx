@@ -19,10 +19,16 @@ import {
   SquarePen,
   Package,
   ArrowLeftRight,
-  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
-import { toLocalDateKey } from "@/utils/date";
+import {
+  toLocalDateKey,
+  formatCurrency,
+  formatMonth,
+  formatPhone,
+  formatQuantity,
+  monthKey,
+} from "@/utils/formats";
 import CarCard from "@/components/cards/CarCard";
 import BrandIcons from "@/components/icons/BrandIcons";
 import OutlineCardIcon from "@/components/icons/OutlineCardIcon";
@@ -40,23 +46,14 @@ import {
   getCustomerBillSubtitle,
   dueNoteOf,
 } from "@/utils/repairDisplay";
-import {
-  formatCurrency,
-  formatMonth,
-  formatPhone,
-  formatQuantity,
-  monthKey,
-} from "@/utils/formats";
 import { withMinDuration } from "@/utils/withMinDuration";
 import { toastError } from "@/utils/handleError";
 import OrganizationTypeDialog from "@/components/dialogs/OrganizationTypeDialog";
 import OrganizationBillPreviewDialog from "@/components/dialogs/OrganizationBillPreviewDialog";
 import ShopPurchaseDialog from "@/components/dialogs/ShopPurchaseDialog";
 import ConfirmDialog from "@/components/dialogs/ConfirmDialog";
-import {
-  useScrollRestoration,
-  useScrollTracking,
-} from "@/utils/scrollPosition";
+import { useScrollRestoration, useScrollTracking } from "@/utils/scroll";
+import AddRowButton from "@/components/forms/AddRowButton";
 
 // จำผลไว้ กดกลับเข้ามาซ้ำจะมีของโชว์ตั้งแต่เฟรมแรก
 const detailCache = new Map();
@@ -454,19 +451,15 @@ const OrganizationDetail = () => {
 
               {isShop && tab === "purchases" && (
                 <>
-                  {/* ปุ่มเส้นประแบบเดียวกับเพิ่มรถรุ่นอื่นหรือเพิ่มเบอร์รถ ชื่อแท็บบอกอยู่แล้วจึงไม่มีหัวข้อซ้ำ */}
-                  <button
-                    type="button"
+                  <AddRowButton
                     onClick={() =>
                       navigate(`/organizations/${id}/purchases/new`, {
                         state: { organization: customer },
                       })
                     }
-                    className="text-subtle-light mt-4 flex h-[41px] w-full cursor-pointer items-center justify-center gap-2 rounded-[20px] border-2 border-dashed border-gray-300 text-lg font-medium transition-colors duration-200 hover:border-gray-400 hover:bg-gray-50 md:text-xl"
-                  >
-                    <Plus className="h-5 w-5" />
-                    เพิ่มอะไหล่ที่รับมา
-                  </button>
+                    label="เพิ่มอะไหล่ที่รับมา"
+                    className="mt-4"
+                  />
                   {purchases.length === 0 ? (
                     <div className="flex flex-1 items-center justify-center">
                       <p className="text-subtle-light px-5 text-center text-xl text-balance md:text-[22px]">

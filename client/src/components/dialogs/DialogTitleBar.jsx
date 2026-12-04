@@ -9,8 +9,11 @@ const DialogTitleBar = ({
   onClose,
   leftSlot = null,
   titleClass = "text-[22px] md:text-2xl",
+  className = "",
 }) => (
-  <div className="relative mt-4 flex min-h-11 flex-shrink-0 items-center justify-center px-16">
+  <div
+    className={`relative mt-4 flex min-h-11 flex-shrink-0 items-center justify-center px-16 ${className}`}
+  >
     <DialogTitle
       className={`font-athiti text-subtle-dark text-center font-medium ${titleClass}`}
     >

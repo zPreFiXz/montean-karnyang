@@ -17,7 +17,7 @@ import { formatPhone, getProvinceName } from "@/utils/formats";
 import { createRepair, updateRepair } from "@/api/repair";
 import { clearAllDrafts } from "@/utils/repairDraft";
 import { toast } from "sonner";
-import { focusFirstInvalid } from "@/utils/focusInvalidField";
+import { focusFirstInvalid } from "@/utils/formErrors";
 import {
   Edit,
   ChevronLeft,

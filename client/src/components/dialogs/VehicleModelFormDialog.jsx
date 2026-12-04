@@ -10,7 +10,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { vehicleModelSchema } from "@/utils/schemas";
 import { createVehicleModel, updateVehicleModel } from "@/api/vehicleModel";
 import { toastError } from "@/utils/handleError";
-import { focusTopmostInvalid } from "@/utils/focusInvalidField";
+import { focusTopmostInvalid } from "@/utils/formErrors";
+import CancelButton from "@/components/forms/CancelButton";
 
 const VehicleModelFormDialog = ({
   isOpen,
@@ -142,14 +143,7 @@ const VehicleModelFormDialog = ({
 
         <div className="flex-shrink-0 px-5 py-4">
           <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={isSubmitting}
-              className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
-            >
-              ยกเลิก
-            </button>
+            <CancelButton onClick={handleClose} disabled={isSubmitting} />
             <FormButton
               label={editingItem ? "บันทึก" : "เพิ่มยี่ห้อและรุ่นรถ"}
               isLoading={isSubmitting}

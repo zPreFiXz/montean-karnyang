@@ -11,6 +11,7 @@ import {
   ORGANIZATION_TYPES,
   organizationIcon,
 } from "@/constants/organizations";
+import CancelButton from "@/components/forms/CancelButton";
 
 // ลูกค้าทั่วไปเก็บเป็นค่าว่าง แต่ต้องมีปุ่มให้เลือกตรงๆ
 const OPTIONS = [...ORGANIZATION_TYPES, { value: null, label: "ลูกค้าทั่วไป" }];
@@ -115,14 +116,7 @@ const OrganizationTypeDialog = ({
 
         <div className="flex-shrink-0 px-5 py-4">
           <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
-            >
-              ยกเลิก
-            </button>
+            <CancelButton onClick={onClose} disabled={isSaving} />
             <FormButton
               label="บันทึก"
               isLoading={isSaving}

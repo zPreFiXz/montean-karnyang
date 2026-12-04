@@ -15,6 +15,7 @@ import { getRepairDialogSubtitle, getRepairTitle } from "@/utils/repairDisplay";
 import { depositTermsOf } from "@/utils/receipt";
 import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
+import CancelButton from "@/components/forms/CancelButton";
 
 const DepositDialog = ({ isOpen, onClose, repair, onSave }) => {
   const isEditing = !!repair?.depositAmount;
@@ -145,14 +146,7 @@ const DepositDialog = ({ isOpen, onClose, repair, onSave }) => {
                   <Trash className="h-4 w-4" />
                 </button>
               )}
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isSaving}
-                className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
-              >
-                ยกเลิก
-              </button>
+              <CancelButton onClick={onClose} disabled={isSaving} />
               <button
                 type="submit"
                 onClick={handleSubmit(onSubmit)}

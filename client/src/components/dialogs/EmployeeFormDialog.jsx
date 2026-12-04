@@ -9,6 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { createEmployeeSchema, editEmployeeSchema } from "@/utils/schemas";
 import { createEmployee, updateEmployee } from "@/api/employee";
 import { toastError } from "@/utils/handleError";
+import CancelButton from "@/components/forms/CancelButton";
 
 const EmployeeFormDialog = ({
   isOpen,
@@ -130,14 +131,7 @@ const EmployeeFormDialog = ({
 
         <div className="flex-shrink-0 px-5 py-4">
           <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={isSubmitting}
-              className="font-athiti bg-surface text-subtle-dark border-subtle-light flex h-[41px] flex-1 cursor-pointer items-center justify-center rounded-[20px] border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
-            >
-              ยกเลิก
-            </button>
+            <CancelButton onClick={handleClose} disabled={isSubmitting} />
             <FormButton
               label={editingItem ? "บันทึก" : "เพิ่มพนักงาน"}
               isLoading={isSubmitting}
