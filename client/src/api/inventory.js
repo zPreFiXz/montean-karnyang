@@ -21,3 +21,8 @@ export const listInventoryRepairs = async (type, id) => {
 export const listUnits = async () => {
   return await apiClient.get("/inventory/units");
 };
+
+// อะไหล่ที่เคยลงบิลกับรถรุ่นที่ยังไม่อยู่ในรุ่นรถที่ใส่ได้ [{ partId, brand, model, repairCount, lastUsedAt }]
+export const listVehicleSuggestions = async () => {
+  return await apiClient.get("/inventory/vehicle-suggestions");
+};

@@ -20,6 +20,10 @@ test("เส้นที่ชื่อชนกับ :id ต้องถูก
   assert.equal(firstMatch("get", "/vehicles/12"), "/vehicles/:id");
   assert.equal(firstMatch("get", "/inventory/units"), "/inventory/units");
   assert.equal(
+    firstMatch("get", "/inventory/vehicle-suggestions"),
+    "/inventory/vehicle-suggestions",
+  );
+  assert.equal(
     firstMatch("get", "/customers/organizations"),
     "/customers/organizations",
   );

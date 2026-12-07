@@ -1,6 +1,6 @@
 import { Label } from "@radix-ui/react-label";
 import { useState, useEffect, useRef } from "react";
-import { Trash, X } from "lucide-react";
+import { Trash, TriangleAlert, X } from "lucide-react";
 import ComboBox from "@/components/ui/ComboBox";
 import CollapsibleRow from "@/components/ui/CollapsibleRow";
 import { scrollToNewRow } from "@/utils/scroll";
@@ -9,8 +9,14 @@ import { toastError } from "@/utils/handleError";
 import { withOtherBrandLast } from "@/utils/vehicleBrand";
 import { sortVehiclesByModelList } from "@/utils/vehicleOrder";
 import AddRowButton from "@/components/forms/AddRowButton";
+import { vehicleNameWarnings } from "@/utils/vehicleNameCheck";
 
-const VehicleCompatibilityInput = ({ setValue, initialData = null }) => {
+// name = ชื่ออะไหล่ในฟอร์ม เตือนเมื่อชื่อกับรุ่นที่เลือกไม่ตรงกัน บันทึกได้ตามปกติ
+const VehicleCompatibilityInput = ({
+  setValue,
+  initialData = null,
+  name = "",
+}) => {
   const [vehicles, setVehicles] = useState([{ brand: "", model: "" }]);
   const [isInitialized, setIsInitialized] = useState(false);
   const [vehicleModels, setVehicleModels] = useState([]);
@@ -126,6 +132,18 @@ const VehicleCompatibilityInput = ({ setValue, initialData = null }) => {
       <Label className="text-subtle-dark text-xl font-medium">
         รุ่นรถที่ใส่ได้
       </Label>
+
+      {vehicleNameWarnings(name, vehicles, vehicleModels).map((warning) => (
+        <div
+          key={warning}
+          className="bg-status-progress/10 flex items-start gap-2 rounded-md px-2 py-1.5"
+        >
+          <TriangleAlert className="text-status-progress mt-0.5 h-5 w-5 shrink-0" />
+          <p className="text-status-progress min-w-0 flex-1 text-base leading-snug font-semibold md:text-lg">
+            {warning}
+          </p>
+        </div>
+      ))}
 
       {vehicles.map((vehicle, index) => (
         <CollapsibleRow

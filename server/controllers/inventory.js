@@ -363,3 +363,77 @@ exports.listUnits = async (req, res) => {
     serviceGroups: rank([groups, "groupName"]),
   });
 };
+
+const sameText = (a, b) =>
+  String(a || "")
+    .trim()
+    .toLowerCase() ===
+  String(b || "")
+    .trim()
+    .toLowerCase();
+
+// อะไหล่ที่เคยลงบิลกับรถรุ่นที่ยังไม่อยู่ใน "รุ่นรถที่ใส่ได้" ให้พนักงานไปเพิ่มรุ่นและชื่อเอง
+// เฉพาะอะไหล่ที่ระบุรุ่นรถไว้แล้ว ของที่ใส่ได้ทุกรุ่น (ไม่ระบุรุ่น) ไม่ต้องตรวจ
+// ใบเสนอราคาไม่นับ ยังไม่ได้ใส่จริง เพิ่มรุ่นนั้นแล้วแถวหายเอง
+exports.listVehicleSuggestions = async (req, res) => {
+  const items = await prisma.repairItem.findMany({
+    where: {
+      partId: { not: null },
+      repair: {
+        status: { notIn: ["ESTIMATE", "CANCELLED"] },
+        vehicleId: { not: null },
+      },
+    },
+    select: {
+      partId: true,
+      repairId: true,
+      part: { select: { compatibleVehicles: true } },
+      repair: {
+        select: {
+          createdAt: true,
+          vehicle: {
+            select: { vehicleModel: { select: { brand: true, model: true } } },
+          },
+        },
+      },
+    },
+  });
+
+  const byKey = new Map();
+  for (const item of items) {
+    const compatible = item.part?.compatibleVehicles;
+    const vehicle = item.repair.vehicle?.vehicleModel;
+    if (!Array.isArray(compatible) || compatible.length === 0 || !vehicle) {
+      continue;
+    }
+    const listed = compatible.some(
+      (entry) =>
+        sameText(entry?.brand, vehicle.brand) &&
+        sameText(entry?.model, vehicle.model),
+    );
+    if (listed) continue;
+
+    const key = `${item.partId}|${vehicle.brand}|${vehicle.model}`;
+    const entry = byKey.get(key) || {
+      partId: item.partId,
+      brand: vehicle.brand,
+      model: vehicle.model,
+      repairIds: new Set(),
+      lastUsedAt: item.repair.createdAt,
+    };
+    entry.repairIds.add(item.repairId);
+    if (item.repair.createdAt > entry.lastUsedAt) {
+      entry.lastUsedAt = item.repair.createdAt;
+    }
+    byKey.set(key, entry);
+  }
+
+  res.json(
+    [...byKey.values()]
+      .sort((a, b) => b.lastUsedAt - a.lastUsedAt)
+      .map(({ repairIds, ...entry }) => ({
+        ...entry,
+        repairCount: repairIds.size,
+      })),
+  );
+};

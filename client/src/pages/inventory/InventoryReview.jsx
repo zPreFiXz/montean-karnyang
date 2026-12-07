@@ -1,19 +1,51 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { ChevronLeft } from "lucide-react";
 import PageSpinner from "@/components/ui/PageSpinner";
 import InventoryCard from "@/components/cards/InventoryCard";
 import RepairItemDetailDialog from "@/components/dialogs/RepairItemDetailDialog";
-import { listInventory } from "@/api/inventory";
+import { listInventory, listVehicleSuggestions } from "@/api/inventory";
 import { listCategories } from "@/api/category";
+import { listVehicleModels } from "@/api/vehicleModel";
+import {
+  checksVehicleName,
+  vehicleNameWarnings,
+} from "@/utils/vehicleNameCheck";
 import { SERVICE_CATEGORY, USED_TIRE_CATEGORY } from "@/constants/categories";
 import { onKeyActivate } from "@/utils/a11y";
 import { toastError } from "@/utils/handleError";
+
+const TABS = [
+  {
+    id: "min-stock",
+    label: "สต็อกขั้นต่ำ",
+    empty: "ไม่มีอะไหล่ที่สต็อกขั้นต่ำไม่เท่ากับจำนวนสต็อก",
+  },
+  {
+    id: "vehicles",
+    label: "รุ่นรถที่อาจใส่ได้",
+    empty: "ไม่มีอะไหล่ที่ใช้กับรถรุ่นอื่นนอกจากรุ่นรถที่ใส่ได้",
+  },
+  {
+    id: "names",
+    label: "ชื่อกับรุ่นรถไม่ตรงกัน",
+    empty: "ไม่มีอะไหล่ที่ชื่อกับรุ่นรถที่ใส่ได้ไม่ตรงกัน",
+  },
+];
 
 const keyOf = (item) => `${item.type}-${item.id}`;
 
 const InventoryReview = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = TABS.some((item) => item.id === searchParams.get("tab"))
+    ? searchParams.get("tab")
+    : TABS[0].id;
+  const current = TABS.find((item) => item.id === tab);
+  const [suggestions, setSuggestions] = useState(null);
+  const [vehicleModels, setVehicleModels] = useState(null);
+  const tabRefs = useRef({});
+
   const [inventory, setInventory] = useState(null);
   const [categoryOrder, setCategoryOrder] = useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
@@ -23,7 +55,16 @@ const InventoryReview = () => {
     listInventory(null, null)
       .then((res) => setInventory(res.data || []))
       .catch(toastError);
+    listVehicleSuggestions()
+      .then((res) => setSuggestions(res.data || []))
+      .catch(toastError);
   }, [reloadToken]);
+
+  useEffect(() => {
+    listVehicleModels()
+      .then((res) => setVehicleModels(res.data || []))
+      .catch(toastError);
+  }, []);
 
   useEffect(() => {
     listCategories()
@@ -37,9 +78,17 @@ const InventoryReview = () => {
       .catch(() => {});
   }, []);
 
-  const isLoading = !inventory;
+  const isLoading = !inventory || !suggestions || !vehicleModels;
+
+  // สามแท็บเกินจอมือถือ เปิดที่แท็บท้ายๆ ต้องเห็นปุ่มที่เลือกอยู่ เลื่อนอีกรอบหลังโหลดเพราะตัวเลขทำให้ปุ่มกว้างขึ้น
+  useEffect(() => {
+    tabRefs.current[tab]?.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+    });
+  }, [tab, isLoading]);
   // ชุดน้ำมันนับสต็อกจากขวดน้ำมัน ยางเปอร์เซ็นต์ไม่ตั้งขั้นต่ำ ไม่นับสต็อกไม่มีขั้นต่ำ จึงไม่ต้องตรวจ
-  const items = isLoading
+  const minStockItems = isLoading
     ? []
     : inventory.filter(
         (item) =>
@@ -49,6 +98,45 @@ const InventoryReview = () => {
           item.category?.name !== USED_TIRE_CATEGORY &&
           Number(item.minStockLevel || 0) !== Number(item.stockQuantity || 0),
       );
+
+  // อะไหล่ตัวเดียวใช้กับหลายรุ่นรวมเป็นการ์ดเดียว เรียงตามบิลล่าสุดที่ใช้ (เซิร์ฟเวอร์เรียงมาแล้ว)
+  const modelsByPart = new Map();
+  for (const entry of suggestions || []) {
+    const models = modelsByPart.get(entry.partId) || [];
+    models.push(entry.model);
+    modelsByPart.set(entry.partId, models);
+  }
+  const partsById = new Map(
+    (inventory || [])
+      .filter((item) => item.type === "part")
+      .map((item) => [item.id, item]),
+  );
+  const vehicleItems = [...modelsByPart.keys()]
+    .map((id) => partsById.get(id))
+    .filter(Boolean);
+
+  const nameWarnings = new Map();
+  for (const item of isLoading ? [] : inventory) {
+    if (item.type !== "part" || !checksVehicleName(item.category?.name)) {
+      continue;
+    }
+    const warnings = vehicleNameWarnings(
+      item.name,
+      item.compatibleVehicles,
+      vehicleModels,
+    );
+    if (warnings.length) nameWarnings.set(item.id, warnings);
+  }
+  const nameItems = (inventory || []).filter(
+    (item) => item.type === "part" && nameWarnings.has(item.id),
+  );
+
+  const lists = {
+    "min-stock": minStockItems,
+    vehicles: vehicleItems,
+    names: nameItems,
+  };
+  const items = lists[tab];
 
   const rank = (name) => {
     const index = categoryOrder.indexOf(name);
@@ -82,24 +170,42 @@ const InventoryReview = () => {
         </p>
       </div>
 
-      <div className="bg-surface shadow-primary mt-4 flex w-full flex-1 flex-col rounded-tl-2xl rounded-tr-2xl px-5 pb-28 xl:pb-4">
-        {/* เหลือหัวข้อเดียว จึงเป็นหัวข้อในกล่องแบบหน้าสถานะการซ่อม ไม่ใช่แถบปุ่ม */}
-        <div className="flex items-center gap-2 pt-4">
-          <p className="text-normal text-[22px] font-semibold md:text-2xl">
-            สต็อกขั้นต่ำ
-          </p>
-          {!isLoading && items.length > 0 && (
-            <span className="text-subtle-light shrink-0 text-lg font-medium md:text-xl">
-              ({items.length})
-            </span>
-          )}
+      {/* ระยะซ้าย ระหว่างปุ่ม และขวาเท่ากันแบบแท็บหน้ารายการซ่อม จอแคบเลื่อนได้ */}
+      <div className="scrollbar-hide mt-4 scroll-px-2 overflow-x-auto">
+        <div className="mx-auto flex w-full max-w-120 min-w-max justify-evenly gap-2 px-2">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              ref={(node) => {
+                tabRefs.current[item.id] = node;
+              }}
+              type="button"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                next.set("tab", item.id);
+                setSearchParams(next, { replace: true });
+              }}
+              aria-pressed={tab === item.id}
+              className={`flex h-[45px] shrink-0 cursor-pointer items-center justify-center rounded-lg border-2 px-4 text-lg font-semibold duration-300 md:text-xl ${
+                tab === item.id
+                  ? "text-surface bg-primary border-white"
+                  : "border-subtle-light text-subtle-light bg-surface"
+              }`}
+            >
+              {item.label}
+              {!isLoading && ` (${lists[item.id].length})`}
+            </button>
+          ))}
         </div>
+      </div>
+
+      <div className="bg-surface shadow-primary mt-4 flex w-full flex-1 flex-col rounded-tl-2xl rounded-tr-2xl px-5 pb-28 xl:pb-4">
         {isLoading ? (
           <PageSpinner />
         ) : items.length === 0 ? (
           <div className="flex flex-1 items-center justify-center">
             <p className="text-subtle-light px-5 text-center text-xl text-balance md:text-[22px]">
-              ไม่มีอะไหล่ที่สต็อกขั้นต่ำไม่เท่ากับจำนวนสต็อก
+              {current.empty}
             </p>
           </div>
         ) : (
@@ -141,7 +247,14 @@ const InventoryReview = () => {
                       }
                       soldPriceRange={item.soldPriceRange}
                       oilSource={item.oilSource}
-                      showMinStock
+                      showMinStock={tab === "min-stock"}
+                      subtitle={
+                        tab === "vehicles"
+                          ? `ใช้กับ ${modelsByPart.get(item.id).join(", ")}`
+                          : tab === "names"
+                            ? nameWarnings.get(item.id).join(" | ")
+                            : null
+                      }
                     />
                   </div>
                 ))}

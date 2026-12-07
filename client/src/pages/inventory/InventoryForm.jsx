@@ -758,6 +758,7 @@ const InventoryForm = () => {
                     watch={watch}
                     key={vehicleKey}
                     initialData={inventory?.compatibleVehicles}
+                    name={watch("name")}
                   />
                 )}
               </div>

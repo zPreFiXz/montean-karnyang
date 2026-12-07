@@ -44,6 +44,8 @@ const InventoryCard = ({
   chevron = false,
   // หน้าต่างกลุ่มบริการไม่มีรูป ชื่อยาวได้เต็มการ์ด
   hideImage = false,
+  // บรรทัดรองแทนจำนวนสต็อก (หน้ารายการที่ต้องตรวจสอบ บอกรุ่นรถที่เคยใช้)
+  subtitle = null,
 }) => {
   const isTire = isTireCategoryName(category);
   // ชุดน้ำมันไม่มีขั้นต่ำของตัวเอง แต่เหลือ 0 ชุดก็ต้องเตือน
@@ -75,7 +77,11 @@ const InventoryCard = ({
       <div
         // ไม่มีรูปไม่ต้องสูงเท่าช่องรูป สูงตามชื่อ ชื่อสองบรรทัดก็ยังไม่ล้น
         className={`shadow-primary bg-surface flex w-full items-center justify-between gap-2 rounded-lg ${
-          hideImage ? "min-h-15 px-4 py-3" : "h-20 px-2"
+          hideImage
+            ? "min-h-15 px-4 py-3"
+            : subtitle
+              ? "min-h-20 px-2 py-2"
+              : "h-20 px-2"
         }`}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -123,7 +129,11 @@ const InventoryCard = ({
           <div className="flex min-w-0 flex-col">
             {renderProductInfo()}
 
-            {!isService && unlimitedStock ? (
+            {subtitle ? (
+              <p className="text-subtle-dark line-clamp-2 text-base font-semibold break-words md:text-lg">
+                {subtitle}
+              </p>
+            ) : !isService && unlimitedStock ? (
               <p className="text-subtle-dark text-base font-semibold md:text-lg">
                 จำนวน: ไม่นับสต็อก
               </p>
