@@ -40,6 +40,7 @@ import { isPartLikeItem } from "@/constants/services";
 import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
 import { stockStatusOf } from "@/utils/inventoryItem";
+import { formatCurrency } from "@/utils/formats";
 import ItemInfoSections from "@/components/inventory/ItemInfoSections";
 import ItemImage from "@/components/ui/ItemImage";
 import { SparePart } from "@/components/icons/Icons";
@@ -214,10 +215,22 @@ const RepairItemDetailDialog = ({
     });
   })();
 
+  // ราคาขายดูบ่อยสุด ไว้ใต้ชื่อ ไม่ต้องเลื่อนผ่านรูปลงไปหา (กล่องข้อมูลราคาด้านล่างยังมีต้นทุนกับประวัติราคาขาย)
   const renderProductInfo = () => (
-    <h2 className="font-athiti text-normal text-center text-[22px] leading-tight font-semibold break-words md:text-2xl">
-      {itemDisplayName}
-    </h2>
+    <>
+      <h2 className="font-athiti text-normal text-center text-[22px] leading-tight font-semibold break-words md:text-2xl">
+        {itemDisplayName}
+      </h2>
+      <p className="text-primary mt-1 text-center text-[22px] font-semibold tabular-nums md:text-2xl">
+        {/* มีคำกำกับ แอดมินเห็นราคาต้นทุนในหน้าต่างเดียวกัน ตัวเลขเปล่าๆ อาจสับสนว่าเป็นราคาไหน */}
+        <span className="text-subtle-dark mr-2 text-lg font-medium md:text-xl">
+          {isService ? "ราคา" : "ราคาขาย"}
+        </span>
+        {formatCurrency(
+          Number(currentItem.sellingPrice || currentItem.price || 0),
+        )}
+      </p>
+    </>
   );
 
   // แทนที่รายการเดิมในประวัติ กดย้อนกลับมาไดอะล็อกจึงเปิดค้างไว้

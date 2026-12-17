@@ -55,6 +55,12 @@ const ItemPreviewDialog = ({
               <h2 className="text-normal text-center text-[22px] leading-tight font-semibold break-words md:text-2xl">
                 {fullName}
               </h2>
+              <p className="text-primary mt-1 text-center text-[22px] font-semibold tabular-nums md:text-2xl">
+                <span className="text-subtle-dark mr-2 text-lg font-medium md:text-xl">
+                  {isService ? "ราคา" : "ราคาขาย"}
+                </span>
+                {formatCurrency(Number(item?.sellingPrice || 0))}
+              </p>
 
               {quantity != null && (
                 <div className="mt-4 flex justify-center">

@@ -19,6 +19,7 @@ const {
   deletePart,
   listPartHints,
   checkPartNumber,
+  getNextShopPartNumber,
   previewPartLabel,
   printPartLabel,
 } = require("../controllers/part");
@@ -27,6 +28,7 @@ router.get("/parts", authCheck, listParts);
 router.get("/parts/hints", authCheck, listPartHints);
 // วางก่อน "/parts/:id" ไม่งั้นคำว่า check-number จะถูกจับเป็น id
 router.get("/parts/check-number", authCheck, checkPartNumber);
+router.get("/parts/next-number", authCheck, getNextShopPartNumber);
 router.post("/parts", authCheck, validate(partSchema), createPart);
 router.put("/parts/:id", authCheck, validate(partSchema), updatePart);
 router.patch(

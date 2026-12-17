@@ -219,6 +219,42 @@
 }
 
 @layer utilities {
+  /* การ์ดที่เพิ่งกดเข้าไปดูแล้วย้อนกลับมา (utils/scroll.js) หน้าตาเดียวกับไฮไลต์ในหน้าสต็อก: ขอบน้ำเงิน พื้นฟ้าจาง
+     ใช้ outline ไม่ใช่ ring เพราะ ring เป็น box-shadow จะทับเงาของการ์ด */
+  .return-highlight {
+    position: relative;
+    animation: return-highlight-ring 2.4s ease-in-out both;
+  }
+  .return-highlight::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--color-primary) 5%, transparent);
+    animation: return-highlight-fill 2.4s ease-in-out both;
+  }
+  @keyframes return-highlight-ring {
+    0%,
+    100% {
+      outline: 2px solid transparent;
+    }
+    12%,
+    80% {
+      outline: 2px solid var(--color-primary);
+    }
+  }
+  @keyframes return-highlight-fill {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    12%,
+    80% {
+      opacity: 1;
+    }
+  }
+
   /* ซ่อนแถบเลื่อน — ใช้เฉพาะแถวเลื่อนแนวนอนที่มีชิปถูกตัดที่ขอบเป็นตัวบอกว่าเลื่อนได้อยู่แล้ว
      ห้ามใช้กับพื้นที่เลื่อนแนวตั้ง เพราะจะไม่มีอะไรบอกผู้ใช้ว่ายังมีเนื้อหาต่อ */
   .scrollbar-hide {

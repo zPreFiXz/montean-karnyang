@@ -44,7 +44,11 @@ import {
 } from "@/utils/repairDisplay";
 import { usePrefetchPages } from "@/routes/pageImports";
 import { useReopenStockItem } from "@/hooks/useReopenStockItem";
-import { useScrollRestoration, useScrollTracking } from "@/utils/scroll";
+import {
+  highlightAfterDialog,
+  useScrollRestoration,
+  useScrollTracking,
+} from "@/utils/scroll";
 
 // จำของที่โหลดไว้ กดย้อนกลับมาจะเลื่อนกลับไปที่เดิมได้ทันที
 let cachedInventory = null;
@@ -283,6 +287,7 @@ const Dashboard = () => {
       tabIndex={0}
       onKeyDown={onKeyActivate(() => openItem(item))}
       onClick={() => openItem(item)}
+      data-stock-card={`${item.type}-${item.id}`}
       className="mt-4 cursor-pointer rounded-lg"
     >
       <InventoryCard
@@ -637,7 +642,14 @@ const Dashboard = () => {
         <RepairItemDetailDialog
           item={selectedItem}
           open={isItemDetailOpen}
-          onOpenChange={setIsItemDetailOpen}
+          onOpenChange={(open) => {
+            setIsItemDetailOpen(open);
+            if (!open && selectedItem) {
+              highlightAfterDialog(
+                `[data-stock-card="${selectedItem.type}-${selectedItem.id}"]`,
+              );
+            }
+          }}
           onStockUpdate={fetchInventory}
         />
       </div>

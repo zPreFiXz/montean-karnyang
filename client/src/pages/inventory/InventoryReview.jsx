@@ -11,6 +11,7 @@ import {
   checksVehicleName,
   vehicleNameWarnings,
 } from "@/utils/vehicleNameCheck";
+import { suspiciousPartNumberReason } from "@/utils/partNumberCheck";
 import { SERVICE_CATEGORY, USED_TIRE_CATEGORY } from "@/constants/categories";
 import { onKeyActivate } from "@/utils/a11y";
 import { toastError } from "@/utils/handleError";
@@ -30,6 +31,11 @@ const TABS = [
     id: "names",
     label: "ชื่อกับรุ่นรถไม่ตรงกัน",
     empty: "ไม่มีอะไหล่ที่ชื่อกับรุ่นรถที่ใส่ได้ไม่ตรงกัน",
+  },
+  {
+    id: "part-numbers",
+    label: "รหัสอะไหล่ผิดปกติ",
+    empty: "ไม่มีอะไหล่ที่รหัสอะไหล่ผิดปกติ",
   },
 ];
 
@@ -80,7 +86,7 @@ const InventoryReview = () => {
 
   const isLoading = !inventory || !suggestions || !vehicleModels;
 
-  // สามแท็บเกินจอมือถือ เปิดที่แท็บท้ายๆ ต้องเห็นปุ่มที่เลือกอยู่ เลื่อนอีกรอบหลังโหลดเพราะตัวเลขทำให้ปุ่มกว้างขึ้น
+  // แท็บเกินจอมือถือ เปิดที่แท็บท้ายๆ ต้องเห็นปุ่มที่เลือกอยู่ เลื่อนอีกรอบหลังโหลดเพราะตัวเลขทำให้ปุ่มกว้างขึ้น
   useEffect(() => {
     tabRefs.current[tab]?.scrollIntoView({
       block: "nearest",
@@ -131,10 +137,21 @@ const InventoryReview = () => {
     (item) => item.type === "part" && nameWarnings.has(item.id),
   );
 
+  const partNumberReasons = new Map();
+  for (const item of isLoading ? [] : inventory) {
+    if (item.type !== "part") continue;
+    const reason = suspiciousPartNumberReason(item.partNumber);
+    if (reason) partNumberReasons.set(item.id, reason);
+  }
+  const partNumberItems = (inventory || []).filter(
+    (item) => item.type === "part" && partNumberReasons.has(item.id),
+  );
+
   const lists = {
     "min-stock": minStockItems,
     vehicles: vehicleItems,
     names: nameItems,
+    "part-numbers": partNumberItems,
   };
   const items = lists[tab];
 
@@ -253,7 +270,9 @@ const InventoryReview = () => {
                           ? `ใช้กับ ${modelsByPart.get(item.id).join(", ")}`
                           : tab === "names"
                             ? nameWarnings.get(item.id).join(" | ")
-                            : null
+                            : tab === "part-numbers"
+                              ? `${item.partNumber} | ${partNumberReasons.get(item.id)}`
+                              : null
                       }
                     />
                   </div>

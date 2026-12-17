@@ -71,6 +71,8 @@ const InventoryBrowser = ({
   // ตอนเลือกลงบิล บริการหลายแบบ (ปะยาง ค่าแรง ...) รวมเป็นการ์ดหลักใบเดียว กดแล้วเลือกแบบ
   // ค้นหาหรือเลือกตัวกรองประเภทคือตั้งใจหาแบบนั้นอยู่ โชว์ทุกแบบเป็นการ์ดตามเดิม
   groupServices = false,
+  // ข้อความเหนือการ์ดตัวแรก ตามหมวดที่เลือก (เช่น ลิตรน้ำมันเครื่องของรุ่นรถตอนเลือกหมวดน้ำมัน)
+  listTopFor = null,
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [localCategory, setLocalCategory] = useState("ทั้งหมด");
@@ -710,6 +712,8 @@ const InventoryBrowser = ({
         </div>
         {headerAction}
       </div>
+
+      {listTopFor?.(activeCategory)}
 
       {isLoading ? (
         <PageSpinner />

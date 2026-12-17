@@ -124,7 +124,9 @@ exports.repairSchema = z
 
 exports.partSchema = z
   .object({
-    partNumber: z.string().min(1, "กรุณากรอกรหัสอะไหล่"),
+    partNumber: z.string().optional(),
+    // ไม่มีรหัสอะไหล่ เซิร์ฟเวอร์ออกรหัสร้าน MT-0001 ให้ (ต้องตรงกับ partServiceSchema ฝั่งหน้าเว็บ)
+    autoPartNumber: z.boolean().optional(),
     brand: z.string().optional(),
     name: z.string().min(1, "กรุณากรอกชื่ออะไหล่"),
     costPrice: z.coerce.number().optional(),
@@ -171,6 +173,13 @@ exports.partSchema = z
       .optional(),
   })
   .superRefine((data, ctx) => {
+    if (!data.autoPartNumber && !data.partNumber?.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["partNumber"],
+        message: "กรุณากรอกรหัสอะไหล่",
+      });
+    }
     if (data.oilSourceId && !data.oilLiters) {
       ctx.addIssue({
         code: "custom",

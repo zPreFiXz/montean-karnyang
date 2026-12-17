@@ -8,13 +8,15 @@ const { cloudinary, UPLOAD_FOLDER } = require("./cloudinaryImage");
 // service worker ใช้ไม่ได้ เพราะเครื่องในร้านเปิดผ่าน http://192.168.x.x ซึ่งไม่ใช่ secure context
 const CACHE_DIR = path.join(__dirname, "..", ".image-cache");
 
-// รูปย่อบนการ์ด (ต้องตรงกับ THUMBNAIL_TRANSFORM ใน ItemImage) f_webp แทน f_auto
-// เพราะสำเนาเดียวต้องใช้ได้ทุกเครื่อง f_auto ให้ไฟล์ต่างชนิดตามเบราว์เซอร์ที่ขอ
+// ต้องตรงกับ client/src/utils/image.js — รูปย่อบนการ์ด กับรูปเต็มในหน้าต่าง (webp ~35 KB แทน JPG ต้นฉบับ ~300 KB)
+// f_webp แทน f_auto เพราะสำเนาเดียวต้องใช้ได้ทุกเครื่อง f_auto ให้ไฟล์ต่างชนิดตามเบราว์เซอร์ที่ขอ
 const THUMBNAIL_TRANSFORM = "c_fill,w_180,h_180,f_webp,q_auto";
+const PREVIEW_TRANSFORM = "f_webp,q_auto";
+const TRANSFORMS = [THUMBNAIL_TRANSFORM, PREVIEW_TRANSFORM];
 
-// รับเฉพาะรูปในโฟลเดอร์ของระบบนี้ ต้นฉบับหรือรูปย่อแบบเดียว กันใช้เป็นตัวดึงลิงก์อะไรก็ได้
+// รับเฉพาะรูปในโฟลเดอร์ของระบบนี้ ต้นฉบับหรือแบบที่กำหนดไว้ กันใช้เป็นตัวดึงลิงก์อะไรก็ได้
 const IMAGE_PATH = new RegExp(
-  `^(?:${THUMBNAIL_TRANSFORM}/)?v\\d+/${UPLOAD_FOLDER}/[\\w-]+\\.(?:jpg|jpeg|png|webp)$`,
+  `^(?:(?:${TRANSFORMS.join("|")})/)?v\\d+/${UPLOAD_FOLDER}/[\\w-]+\\.(?:jpg|jpeg|png|webp)$`,
 );
 
 const TYPES = {
@@ -24,7 +26,7 @@ const TYPES = {
   ".webp": "image/webp",
 };
 const contentTypeOf = (imagePath) =>
-  imagePath.startsWith(`${THUMBNAIL_TRANSFORM}/`)
+  TRANSFORMS.some((transform) => imagePath.startsWith(`${transform}/`))
     ? "image/webp"
     : TYPES[path.extname(imagePath).toLowerCase()] ||
       "application/octet-stream";
@@ -35,14 +37,14 @@ const fileOf = (imagePath) =>
 // ขอรูปเดียวกันพร้อมกันหลายเครื่อง โหลดจาก Cloudinary รอบเดียว
 const inFlight = new Map();
 
+const cloudinaryUrlOf = (imagePath) =>
+  `https://res.cloudinary.com/${cloudinary.config().cloud_name}/image/upload/${imagePath}`;
+
 const download = async (imagePath) => {
-  const url = `https://res.cloudinary.com/${cloudinary.config().cloud_name}/image/upload/${imagePath}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) {
-    const error = new Error(`Cloudinary ${res.status}`);
-    error.status = res.status === 404 ? 404 : 502;
-    throw error;
-  }
+  const res = await fetch(cloudinaryUrlOf(imagePath), {
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`Cloudinary ${res.status}`);
   const data = Buffer.from(await res.arrayBuffer());
   await fs.mkdir(CACHE_DIR, { recursive: true });
   // เขียนไฟล์ชั่วคราวแล้วค่อยเปลี่ยนชื่อ ไฟล์ที่เขียนค้างครึ่งเดียวจะไม่ถูกส่งไปเป็นรูปเสีย
@@ -53,19 +55,18 @@ const download = async (imagePath) => {
   return data;
 };
 
-const loadImage = async (imagePath) => {
-  try {
-    return await fs.readFile(fileOf(imagePath));
-  } catch {
-    if (!inFlight.has(imagePath)) {
-      inFlight.set(
-        imagePath,
-        download(imagePath).finally(() => inFlight.delete(imagePath)),
-      );
-    }
-    return inFlight.get(imagePath);
+const downloadOnce = (imagePath) => {
+  if (!inFlight.has(imagePath)) {
+    inFlight.set(
+      imagePath,
+      download(imagePath).finally(() => inFlight.delete(imagePath)),
+    );
   }
+  return inFlight.get(imagePath);
 };
+
+const readCached = (imagePath) =>
+  fs.readFile(fileOf(imagePath)).catch(() => null);
 
 // GET /img/<ส่วนหลัง /upload/ ของลิงก์ Cloudinary>
 const serveCachedImage = async (req, res) => {
@@ -73,19 +74,58 @@ const serveCachedImage = async (req, res) => {
   if (!IMAGE_PATH.test(imagePath)) {
     return res.status(404).json({ message: "ไม่พบรูปภาพ" });
   }
-  try {
-    const data = await loadImage(imagePath);
+  const data = await readCached(imagePath);
+  if (data) {
     // ลิงก์มีเลขเวอร์ชัน เปลี่ยนรูปแล้วลิงก์ก็เปลี่ยน จึงให้เบราว์เซอร์จำได้ยาว
     res.set("Cache-Control", "public, max-age=31536000, immutable");
-    res.type(contentTypeOf(imagePath)).send(data);
-  } catch (error) {
-    res.status(error.status || 502).json({ message: "โหลดรูปภาพไม่สำเร็จ" });
+    return res.type(contentTypeOf(imagePath)).send(data);
   }
+  // ยังไม่มีสำเนา: ให้เบราว์เซอร์โหลดจาก Cloudinary เองเลย (HTTP/2 โหลดหลายรูปพร้อมกันได้)
+  // ถ้ารอเซิร์ฟเวอร์ดึงทีละรูป คำขอค้างกิน connection ที่เบราว์เซอร์เปิดได้แค่ 6 เส้น รูปอื่นและ API ต้องต่อคิว
+  // no-store ให้ครั้งหน้ากลับมาถามเซิร์ฟเวอร์ ซึ่งตอนนั้นมีสำเนาแล้ว
+  downloadOnce(imagePath).catch(() => {});
+  res.set("Cache-Control", "no-store");
+  return res.redirect(302, cloudinaryUrlOf(imagePath));
 };
 
-// โหลดรูปย่อของทุกรายการเก็บไว้ตอนเปิดเซิร์ฟเวอร์ (ทั้งร้านราว 2 MB) เปิดหน้าสต็อกครั้งแรกรูปก็ขึ้นทันที
-// ทำเบื้องหลังทีละไม่กี่รูป ไม่ถ่วงการเปิดเซิร์ฟเวอร์ ไม่มีเน็ตก็แค่ข้ามไป
-const warmThumbnails = async () => {
+const pathsOf = (secureUrl, transforms) => {
+  const rest = secureUrl?.split("/image/upload/")[1];
+  if (!rest) return [];
+  return transforms
+    .map((transform) => `${transform}/${rest}`)
+    .filter((imagePath) => IMAGE_PATH.test(imagePath));
+};
+
+// ดึงเก็บไว้ทีละไม่กี่รูป ไม่มีเน็ตหรือรูปถูกลบก็ข้ามไป มีคนเปิดดูเมื่อไหร่ค่อยลองใหม่
+const fetchMissing = async (paths) => {
+  let fetched = 0;
+  const queue = [...paths];
+  const worker = async () => {
+    while (queue.length) {
+      const imagePath = queue.shift();
+      try {
+        await fs.access(fileOf(imagePath));
+      } catch {
+        try {
+          await downloadOnce(imagePath);
+          fetched += 1;
+        } catch {
+          // ข้าม
+        }
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return fetched;
+};
+
+// รูปที่เพิ่งอัปโหลด เก็บสำเนาทันที ไม่ต้องรอเปิดเซิร์ฟเวอร์ใหม่
+const cacheImage = (secureUrl) =>
+  fetchMissing(pathsOf(secureUrl, TRANSFORMS)).catch(() => {});
+
+// เก็บสำเนาทุกรายการตอนเปิดเซิร์ฟเวอร์ (รูปย่อทั้งร้านราว 2 MB รูปเต็มราว 20 MB) เปิดหน้าไหนรูปก็ขึ้นทันที
+// รูปย่อก่อนเพราะหน้ารายการเห็นก่อน ทำเบื้องหลัง ไม่ถ่วงการเปิดเซิร์ฟเวอร์
+const warmImageCache = async () => {
   const [parts, services] = await Promise.all([
     prisma.part.findMany({
       where: { secureUrl: { not: null } },
@@ -96,31 +136,19 @@ const warmThumbnails = async () => {
       select: { secureUrl: true },
     }),
   ]);
-  const paths = [...parts, ...services]
-    .map(({ secureUrl }) => secureUrl.split("/image/upload/")[1])
-    .filter(Boolean)
-    .map((rest) => `${THUMBNAIL_TRANSFORM}/${rest}`)
-    .filter((imagePath) => IMAGE_PATH.test(imagePath));
+  const urls = [...parts, ...services].map(({ secureUrl }) => secureUrl);
 
-  let fetched = 0;
-  const queue = [...paths];
-  const worker = async () => {
-    while (queue.length) {
-      const imagePath = queue.shift();
-      try {
-        await fs.access(fileOf(imagePath));
-      } catch {
-        try {
-          await loadImage(imagePath);
-          fetched += 1;
-        } catch {
-          // ไม่มีเน็ตหรือรูปถูกลบ ข้ามไป มีคนเปิดดูเมื่อไหร่ค่อยลองใหม่
-        }
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: 4 }, worker));
-  if (fetched) console.log(`Cached ${fetched} item thumbnails`);
+  for (const transform of TRANSFORMS) {
+    const fetched = await fetchMissing(
+      urls.flatMap((url) => pathsOf(url, [transform])),
+    );
+    if (fetched) console.log(`Cached ${fetched} item images (${transform})`);
+  }
 };
 
-module.exports = { serveCachedImage, warmThumbnails, _test: { IMAGE_PATH } };
+module.exports = {
+  serveCachedImage,
+  warmImageCache,
+  cacheImage,
+  _test: { IMAGE_PATH },
+};

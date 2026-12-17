@@ -69,10 +69,22 @@ const renderLabel = (labelData, size) => {
           name.style.fontSize = `${size}px`;
           if (code) code.style.fontSize = `${Math.min(size, codeFit)}px`;
         };
+        // ไม่จำกัดบรรทัดตอนวัด ชื่อยาวได้ย่อจนขึ้นครบเต็มกล่องบนล่าง (จำกัดก่อนวัด ความสูงที่วัดได้คือหลังตัด จึงหยุดย่อทั้งที่ยังมีที่ว่าง)
+        const overflows = () => name.offsetHeight > box.clientHeight;
         apply();
-        while (name.scrollHeight > box.clientHeight && size > min) {
-          size -= 2;
+        while (overflows() && size > min) {
+          size -= 1;
           apply();
+        }
+        // ตัวเล็กสุดที่อ่านออกแล้วยังไม่พอ ตัดท้ายด้วย … เท่าจำนวนบรรทัดที่กล่องรับได้
+        if (overflows()) {
+          const lineHeight = parseFloat(getComputedStyle(name).lineHeight);
+          name.style.display = "-webkit-box";
+          name.style.webkitBoxOrient = "vertical";
+          name.style.webkitLineClamp = String(
+            Math.max(1, Math.floor(box.clientHeight / lineHeight)),
+          );
+          name.style.overflow = "hidden";
         }
       });
 

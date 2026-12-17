@@ -1,4 +1,5 @@
 import { isPartLikeItem, canHaveServiceImage } from "@/constants/services";
+import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import FormInput from "@/components/forms/FormInput";
 import OilKitFields from "@/components/forms/OilKitFields";
 import ServiceFields from "@/components/forms/ServiceFields";
@@ -44,6 +45,7 @@ import {
 } from "@/constants/categories";
 import { ChevronLeft, LoaderCircle } from "lucide-react";
 import { getInventory } from "@/api/inventory";
+import { getNextShopPartNumber } from "@/api/part";
 import useAuthStore from "@/stores/useAuthStore";
 import { toastError } from "@/utils/handleError";
 import { withMinDuration } from "@/utils/withMinDuration";
@@ -61,6 +63,7 @@ const InventoryForm = () => {
     register,
     handleSubmit,
     setValue,
+    getValues,
     watch,
     reset,
     control,
@@ -313,11 +316,34 @@ const InventoryForm = () => {
 
   // รหัสซ้ำขึ้นแดงใต้ช่องเลย ไม่ต้องรอกดบันทึกแล้วเจอข้อความจากเซิร์ฟเวอร์ เช็กหลังหยุดพิมพ์ครู่หนึ่ง
   const watchedPartNumber = watch("partNumber");
+  const autoPartNumber = !!watch("autoPartNumber");
+  // รหัสที่พิมพ์ไว้ก่อนเปิด "ไม่มีรหัสอะไหล่" ปิดสวิตช์แล้วคืนให้ เผื่อกดพลาด
+  const typedPartNumberRef = useRef("");
+
+  const toggleAutoPartNumber = async () => {
+    const next = !autoPartNumber;
+    setValue("autoPartNumber", next);
+    clearErrors("partNumber");
+    if (!next) {
+      setValue("partNumber", typedPartNumberRef.current);
+      return;
+    }
+    typedPartNumberRef.current = getValues("partNumber") || "";
+    setValue("partNumber", "");
+    try {
+      const res = await getNextShopPartNumber();
+      if (getValues("autoPartNumber")) {
+        setValue("partNumber", res.data.partNumber);
+      }
+    } catch {
+      // โชว์เลขไม่ได้ก็บันทึกได้ เซิร์ฟเวอร์ออกเลขเองตอนบันทึก
+    }
+  };
   const duplicateMessageRef = useRef("");
   useEffect(() => {
     const partNumber = String(watchedPartNumber || "").trim();
     duplicateMessageRef.current = "";
-    if (!partNumber || isServiceCategory()) return;
+    if (!partNumber || autoPartNumber || isServiceCategory()) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
@@ -343,11 +369,15 @@ const InventoryForm = () => {
     };
     // ฟังก์ชันหมวดหมู่สร้างใหม่ทุกเรนเดอร์ ดูจากรหัสที่พิมพ์กับหมวดที่เลือกแทน
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchedPartNumber, selectedCategoryName]);
+  }, [watchedPartNumber, selectedCategoryName, autoPartNumber]);
 
   const onSubmit = async (data) => {
     // ตัวตรวจในฟอร์มลบข้อความนี้ทุกครั้งที่กดบันทึก จึงต้องกันซ้ำที่นี่ (เซิร์ฟเวอร์ก็ปฏิเสธอีกชั้น)
-    if (duplicateMessageRef.current && !isServiceCategory()) {
+    if (
+      duplicateMessageRef.current &&
+      !data.autoPartNumber &&
+      !isServiceCategory()
+    ) {
       setError(
         "partNumber",
         { type: "duplicate", message: duplicateMessageRef.current },
@@ -561,6 +591,14 @@ const InventoryForm = () => {
                   }
                   color="subtle-dark"
                   errors={errors}
+                  disabled={autoPartNumber}
+                />
+                {/* ของที่ไม่มีรหัสจากยี่ห้อ ไม่ต้องคิดรหัสเอง ระบบออกรหัสร้าน MT-0001 ต่อจากเลขล่าสุด */}
+                <ToggleSwitch
+                  checked={autoPartNumber}
+                  onChange={toggleAutoPartNumber}
+                  label="ไม่มีรหัสอะไหล่"
+                  className="mt-3 px-5"
                 />
 
                 <OemNumberInput

@@ -2,6 +2,7 @@ const prisma = require("../config/prisma");
 const createError = require("../utils/createError");
 const { OIL_SOURCE_SELECT, withOilKitStock } = require("../utils/oilKit");
 const { loadVehicleSorter } = require("../utils/vehicleOrder");
+const { engineOilRangeOf } = require("../utils/engineOil");
 const {
   buildPartItemName,
   buildServiceItemName,
@@ -436,4 +437,39 @@ exports.listVehicleSuggestions = async (req, res) => {
         repairCount: repairIds.size,
       })),
   );
+};
+
+// ลิตรน้ำมันเครื่องที่รถรุ่นนี้เคยใช้ต่อบิล (ช่วงต่ำสุด-สูงสุด) แนะนำตอนเลือกน้ำมันลงบิล
+// GET /inventory/oil-usage?brand=&model=
+exports.getOilUsage = async (req, res) => {
+  const brand = String(req.query.brand || "").trim();
+  const model = String(req.query.model || "").trim();
+  if (!brand || !model) {
+    return res.json({ min: null, max: null, billCount: 0 });
+  }
+
+  const items = await prisma.repairItem.findMany({
+    where: {
+      repair: {
+        status: { notIn: ["ESTIMATE", "CANCELLED"] },
+        vehicle: { vehicleModel: { brand, model } },
+      },
+      // คัดกว้างๆ ในฐานข้อมูลก่อน ส่วนที่ไม่ใช่ตัวน้ำมันตัดใน engineOilLitersOf
+      OR: [
+        { itemName: { contains: "น้ำมันเครื่อง" } },
+        { part: { name: { contains: "น้ำมันเครื่อง" } } },
+        { part: { oilLiters: { not: null } } },
+      ],
+    },
+    select: {
+      repairId: true,
+      itemName: true,
+      itemUnit: true,
+      quantity: true,
+      serviceId: true,
+      part: { select: { name: true, unit: true, oilLiters: true } },
+    },
+  });
+
+  res.json(engineOilRangeOf(items));
 };

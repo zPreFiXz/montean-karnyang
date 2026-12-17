@@ -88,41 +88,52 @@ const InventoryList = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openItemParam]);
 
+  // ปิดไดอะล็อกแล้วชี้ว่าเพิ่งดูการ์ดใบไหน (เพิ่งเพิ่มก็เลื่อนไปให้เห็นด้วย) แบบในกลุ่มไม่มีการ์ดของตัวเอง ใช้การ์ดหลักของกลุ่มแทน
+  const highlightCard = (key, familyKey) => {
+    // รอไดอะล็อกปิดเสร็จก่อน (300 มิลลิวินาที) ไม่งั้นหน้ายังถูกล็อกการเลื่อนอยู่
+    setTimeout(() => {
+      const card =
+        (key && document.querySelector(`[data-inventory-item="${key}"]`)) ||
+        (familyKey &&
+          document.querySelector(`[data-inventory-item="${familyKey}"]`));
+      if (!card) return;
+      const shownKey = card.getAttribute("data-inventory-item");
+      // ไฮไลต์พร้อมเริ่มเลื่อน แล้วค้างไว้อีกครู่หลังเลื่อนถึง การ์ดไกลๆ จะไม่ขึ้นจอมาตอนไฮไลต์หายแล้ว
+      // เบราว์เซอร์ที่ไม่มี scrollend หรือไม่ต้องเลื่อนเลย ใช้เวลาสำรองแทน
+      setHighlightedItem(shownKey);
+      let done = false;
+      const fadeOut = () => {
+        if (done) return;
+        done = true;
+        window.removeEventListener("scrollend", fadeOut);
+        setTimeout(() => setHighlightedItem(null), 1200);
+      };
+      const rect = card.getBoundingClientRect();
+      const isVisible = rect.top >= 0 && rect.bottom <= window.innerHeight;
+      if (isVisible) {
+        fadeOut();
+        return;
+      }
+      window.addEventListener("scrollend", fadeOut, { once: true });
+      card.scrollIntoView({ block: "center", behavior: "smooth" });
+      setTimeout(fadeOut, 1500);
+    }, 320);
+  };
+
+  const familyKeyOf = (family) =>
+    family ? `service-group-group-${family}` : null;
+
   // ไม่ลบออกจาก URL รีเฟรชหรือย้อนกลับมาจะเด้งขึ้นมาเอง
   const handleItemDetailOpenChange = (open) => {
     setIsItemDetailOpen(open);
-    const highlightKey = highlightKeyRef.current;
-    if (!open && highlightKey) {
+    if (!open) {
+      highlightCard(
+        highlightKeyRef.current ??
+          (selectedItem && `${selectedItem.type}-${selectedItem.id}`),
+        familyKeyRef.current ?? familyKeyOf(serviceFamilyOf(selectedItem)),
+      );
       highlightKeyRef.current = null;
-      // รอไดอะล็อกปิดเสร็จก่อน (300 มิลลิวินาที) ไม่งั้นหน้ายังถูกล็อกการเลื่อนอยู่
-      setTimeout(() => {
-        const familyKey = familyKeyRef.current;
-        const card =
-          document.querySelector(`[data-inventory-item="${highlightKey}"]`) ||
-          (familyKey &&
-            document.querySelector(`[data-inventory-item="${familyKey}"]`));
-        if (!card) return;
-        const shownKey = card.getAttribute("data-inventory-item");
-        // ไฮไลต์พร้อมเริ่มเลื่อน แล้วค้างไว้อีกครู่หลังเลื่อนถึง การ์ดไกลๆ จะไม่ขึ้นจอมาตอนไฮไลต์หายแล้ว
-        // เบราว์เซอร์ที่ไม่มี scrollend หรือไม่ต้องเลื่อนเลย ใช้เวลาสำรองแทน
-        setHighlightedItem(shownKey);
-        let done = false;
-        const fadeOut = () => {
-          if (done) return;
-          done = true;
-          window.removeEventListener("scrollend", fadeOut);
-          setTimeout(() => setHighlightedItem(null), 1200);
-        };
-        const rect = card.getBoundingClientRect();
-        const isVisible = rect.top >= 0 && rect.bottom <= window.innerHeight;
-        if (isVisible) {
-          fadeOut();
-          return;
-        }
-        window.addEventListener("scrollend", fadeOut, { once: true });
-        card.scrollIntoView({ block: "center", behavior: "smooth" });
-        setTimeout(fadeOut, 1500);
-      }, 320);
+      familyKeyRef.current = null;
     }
     if (!open && openItemParam) {
       const next = new URLSearchParams(searchParams);
@@ -211,7 +222,10 @@ const InventoryList = () => {
 
       <ServiceFamilyPickDialog
         group={familyCard}
-        onClose={() => setFamilyCard(null)}
+        onClose={() => {
+          highlightCard(null, familyKeyOf(familyCard?.family));
+          setFamilyCard(null);
+        }}
         onPick={(item) => {
           setFamilyCard(null);
           setSelectedItem(item);

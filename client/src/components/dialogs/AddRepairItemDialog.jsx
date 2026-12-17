@@ -6,6 +6,9 @@ import StockAddDialog from "@/components/dialogs/StockAddDialog";
 import ServiceFamilyPickDialog from "@/components/dialogs/ServiceFamilyPickDialog";
 import { isFamilyCard } from "@/utils/serviceFamilies";
 import DialogTitleBar from "@/components/dialogs/DialogTitleBar";
+import ItemDescriptionDialog from "@/components/dialogs/ItemDescriptionDialog";
+import OilUsageHint from "@/components/inventory/OilUsageHint";
+import { OIL_CATEGORY } from "@/constants/categories";
 
 const AddRepairItemDialog = ({
   children,
@@ -22,6 +25,8 @@ const AddRepairItemDialog = ({
   const [restockItem, setRestockItem] = useState(null);
   // การ์ดหลักของบริการหลายแบบที่กดไว้ ระหว่างเปิดหน้าต่างเลือกแบบ
   const [familyCard, setFamilyCard] = useState(null);
+  // เลือกรายการที่มีรายละเอียด เด้งบอกหลังหน้าต่างเลือกปิด
+  const [descriptionItem, setDescriptionItem] = useState(null);
   const restoredStockMapRef = useRef({});
 
   // ผูกกับตัวอะไหล่ ไม่ใช่ชื่อ เพราะชื่อในบิลพิมพ์ทับได้ ใช้ชื่อแล้วจะนับสต็อกผิด
@@ -81,6 +86,11 @@ const AddRepairItemDialog = ({
 
     onAddItem({ ...item, quantity: displayStock });
     setIsDialogOpen(false);
+    notifyDescription(item);
+  };
+
+  const notifyDescription = (item) => {
+    if (item.description?.trim()) setDescriptionItem(item);
   };
 
   return (
@@ -108,6 +118,11 @@ const AddRepairItemDialog = ({
             vehicle={vehicle}
             onItemClick={handleAddItemToRepair}
             groupServices
+            listTopFor={(category) =>
+              category === OIL_CATEGORY && (
+                <OilUsageHint brand={vehicle?.brand} model={vehicle?.model} />
+              )
+            }
             getCardProps={(item) => {
               const { remainingAddable } = getStockInfo(item);
               return {
@@ -150,6 +165,11 @@ const AddRepairItemDialog = ({
         onClose={() => setRestockItem(null)}
         // เติมแล้วโหลดรายการใหม่ การ์ดกลับมากดเลือกได้
         onAdded={() => setReloadToken((n) => n + 1)}
+      />
+
+      <ItemDescriptionDialog
+        item={descriptionItem}
+        onClose={() => setDescriptionItem(null)}
       />
 
       <ServiceFamilyPickDialog

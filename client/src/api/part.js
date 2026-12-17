@@ -27,6 +27,11 @@ export const checkPartNumber = async (partNumber, excludeId) => {
   });
 };
 
+// รหัสร้าน MT-xxxx ถัดไป { partNumber }
+export const getNextShopPartNumber = async () => {
+  return await apiClient.get("/parts/next-number");
+};
+
 // ยี่ห้อกับชื่อของอะไหล่ในหมวดนี้ ไว้แนะนำตอนกรอกฟอร์ม
 export const listPartHints = async (categoryId) => {
   return await apiClient.get("/parts/hints", { params: { categoryId } });

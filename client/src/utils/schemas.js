@@ -140,6 +140,8 @@ export const repairSchema = z
 export const partServiceSchema = z
   .object({
     partNumber: z.string().optional(),
+    // ไม่มีรหัสอะไหล่ เซิร์ฟเวอร์ออกรหัสร้าน MT-0001 ให้ (ต้องตรงกับ partSchema ฝั่งเซิร์ฟเวอร์)
+    autoPartNumber: z.boolean().optional(),
     // ฐานข้อมูลเก็บไม่มียี่ห้อเป็น null แปลงเป็นข้อความว่างก่อน ไม่งั้น error ดิบของไลบรารีจะโผล่
     brand: z.preprocess((v) => v ?? "", z.string().optional()),
     name: z.string().optional(),
@@ -243,7 +245,10 @@ export const partServiceSchema = z
         });
       }
     } else if (isTireCategory) {
-      if (!data.partNumber || data.partNumber.trim() === "") {
+      if (
+        !data.autoPartNumber &&
+        (!data.partNumber || data.partNumber.trim() === "")
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: "กรุณากรอกรหัสอะไหล่",
@@ -319,7 +324,10 @@ export const partServiceSchema = z
         });
       }
     } else if (isSuspensionCategory) {
-      if (!data.partNumber || data.partNumber.trim() === "") {
+      if (
+        !data.autoPartNumber &&
+        (!data.partNumber || data.partNumber.trim() === "")
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: "กรุณากรอกรหัสอะไหล่",
@@ -350,7 +358,10 @@ export const partServiceSchema = z
         });
       }
     } else {
-      if (!data.partNumber || data.partNumber.trim() === "") {
+      if (
+        !data.autoPartNumber &&
+        (!data.partNumber || data.partNumber.trim() === "")
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: "กรุณากรอกรหัสอะไหล่",

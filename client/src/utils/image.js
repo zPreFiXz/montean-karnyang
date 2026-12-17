@@ -81,3 +81,17 @@ export const toUploadImage = async (file) => {
     URL.revokeObjectURL(url);
   }
 };
+
+// ต้องตรงกับ THUMBNAIL_TRANSFORM / PREVIEW_TRANSFORM ใน server/utils/imageCache.js
+// รูปย่อ 180px ในการ์ด (เผื่อจอความละเอียด 3 เท่า), รูปเต็มเป็น webp ขนาดเดิม 720px (~35 KB แทนต้นฉบับ JPG ~300 KB)
+const THUMBNAIL_TRANSFORM = "c_fill,w_180,h_180,f_webp,q_auto";
+const PREVIEW_TRANSFORM = "f_webp,q_auto";
+
+// รูปจาก Cloudinary โหลดผ่านเซิร์ฟเวอร์ในร้าน (/img เก็บสำเนาไว้) ลิงก์อื่น (blob: ตอนเลือกรูปใหม่) ใช้ตามเดิม
+export const localImageOf = (src, thumbnail) => {
+  const rest = src.includes("res.cloudinary.com")
+    ? src.split("/image/upload/")[1]
+    : null;
+  if (!rest) return src;
+  return `/img/${thumbnail ? THUMBNAIL_TRANSFORM : PREVIEW_TRANSFORM}/${rest}`;
+};

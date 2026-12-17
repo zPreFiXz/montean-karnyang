@@ -53,6 +53,109 @@ export const useScrollTracking = (key) => {
   }, [key]);
 };
 
+const RETURN_PREFIX = "return:";
+
+const readReturnHref = (key) => {
+  try {
+    return sessionStorage.getItem(RETURN_PREFIX + key);
+  } catch {
+    return null;
+  }
+};
+
+const clearReturnHref = (key) => {
+  try {
+    sessionStorage.removeItem(RETURN_PREFIX + key);
+  } catch {
+    // ลบไม่ได้ก็ไม่เป็นไร ครั้งหน้ากดการ์ดใหม่ก็เขียนทับ
+  }
+};
+
+// ไฮไลต์หลังเลื่อนถึง การ์ดที่อยู่นอกจอจะไม่ขึ้นมาตอนไฮไลต์จางไปแล้ว
+const highlightCard = (card) => {
+  const rect = card.getBoundingClientRect();
+  const isVisible = rect.top >= 0 && rect.bottom <= window.innerHeight;
+  const start = () => {
+    card.classList.remove("return-highlight");
+    card.classList.add("return-highlight");
+    card.addEventListener(
+      "animationend",
+      () => card.classList.remove("return-highlight"),
+      { once: true },
+    );
+  };
+  if (isVisible) return start();
+  card.scrollIntoView({ block: "center", behavior: "smooth" });
+  setTimeout(start, 400);
+};
+
+// ปิดหน้าต่างรายละเอียดแล้วชี้ว่าเพิ่งดูการ์ดใบไหน รอหน้าต่างปิดเสร็จ (300 มิลลิวินาที) ก่อน ไม่งั้นหน้ายังถูกล็อกการเลื่อน
+// หน้าเดียวกันวาดรายการไว้ทั้งแบบจอคอมและมือถือ (ซ่อนอีกชุด) จึงเลือกตัวที่มองเห็น
+export const highlightAfterDialog = (selector) => {
+  setTimeout(() => {
+    const card = [...document.querySelectorAll(selector)].find(
+      (el) => el.offsetParent !== null,
+    );
+    if (card) highlightCard(card);
+  }, 320);
+};
+
+// กดการ์ดรถ/บิล (CarCard) เข้าไปดูแล้วย้อนกลับมา ไฮไลต์การ์ดใบนั้น จำด้วยลิงก์ของการ์ด
+const findCard = (href) =>
+  [...document.querySelectorAll("a[href]")]
+    .find((a) => a.getAttribute("href") === href)
+    ?.querySelector("[data-car-card]");
+
+const useReturnHighlight = (key, isReady, canRestore) => {
+  // อ่านอย่างเดียวตอนวาด ลบเมื่อใช้เสร็จ StrictMode สั่งวาดและ effect ซ้ำสองรอบ ถ้าลบตั้งแต่รอบแรก รอบสองจะไม่เหลือ
+  const pendingHref = useRef(null);
+  const lastKey = useRef(null);
+  if (lastKey.current !== key) {
+    lastKey.current = key;
+    pendingHref.current = readReturnHref(key);
+  }
+
+  useEffect(() => {
+    const remember = (event) => {
+      const link = event.target.closest?.("a[href]");
+      if (!link?.querySelector("[data-car-card]")) return;
+      try {
+        sessionStorage.setItem(RETURN_PREFIX + key, link.getAttribute("href"));
+      } catch {
+        // เขียนไม่ได้ก็แค่ไม่ไฮไลต์
+      }
+    };
+    document.addEventListener("click", remember, true);
+    return () => document.removeEventListener("click", remember, true);
+  }, [key]);
+
+  useEffect(() => {
+    if (!isReady || !pendingHref.current) return;
+    if (!canRestore) {
+      pendingHref.current = null;
+      clearReturnHref(key);
+      return;
+    }
+    const href = pendingHref.current;
+    let tries = 0;
+    let timer;
+    // รอการคืนตำแหน่งเลื่อนรอบสองเสร็จก่อนวัดว่าการ์ดอยู่ในจอไหม รายการบางหน้าวาดตามหลังมา จึงลองหาซ้ำอีกครู่
+    const attempt = () => {
+      const card = findCard(href);
+      if (card || ++tries >= 10) {
+        pendingHref.current = null;
+        clearReturnHref(key);
+        if (card) highlightCard(card);
+        return;
+      }
+      timer = setTimeout(attempt, 100);
+    };
+    timer = setTimeout(attempt, 100);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, isReady]);
+};
+
 // ต้องรอ isReady ให้รายการขึ้นครบก่อน ไม่งั้นหน้ายังสั้น เลื่อนไปไม่ถึง
 export const useScrollRestoration = (key, isReady) => {
   // คืนตำแหน่งเฉพาะตอนย้อนกลับ บางเส้นทางกลับด้วยการสั่งไปหน้าเดิม จึงบอกด้วย restoreScroll
@@ -61,6 +164,7 @@ export const useScrollRestoration = (key, isReady) => {
   const canRestore =
     navigationType === "POP" || !!location.state?.restoreScroll;
   const pending = useRef(undefined);
+  useReturnHighlight(key, isReady, canRestore);
   // เปลี่ยนแท็บ = เปลี่ยนกุญแจ ต้องอ่านตำแหน่งใหม่ เพราะคอมโพเนนต์ไม่ได้ถูกสร้างใหม่
   const lastKey = useRef(null);
 

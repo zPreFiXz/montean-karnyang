@@ -89,7 +89,9 @@ const unlimitedOf = (data, kind) =>
   !!data.unlimitedStock && !kind.isTire && !kind.isOilKit;
 
 export const toPartPayload = (data, image, kind) => ({
-  partNumber: data.partNumber,
+  // ไม่มีรหัสอะไหล่ เซิร์ฟเวอร์ออกรหัส MT-0001 ให้ตอนบันทึก
+  partNumber: data.autoPartNumber ? undefined : data.partNumber,
+  autoPartNumber: !!data.autoPartNumber,
   brand: kind.isUsedTire ? "" : data.brand,
   name: kind.isUsedTire ? USED_TIRE_CATEGORY : data.name,
   costPrice: data.costPrice,

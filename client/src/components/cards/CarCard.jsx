@@ -62,7 +62,9 @@ const CarCard = ({
   };
 
   return (
+    // data-car-card: ให้ useScrollRestoration หาการ์ดที่เพิ่งกดเข้าไปดู แล้วไฮไลต์ตอนย้อนกลับมา
     <div
+      data-car-card
       className={`bg-surface shadow-primary flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 ${
         isStacked ? "min-h-20 py-2" : "h-20"
       }`}

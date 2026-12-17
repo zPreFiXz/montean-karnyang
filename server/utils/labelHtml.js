@@ -77,7 +77,6 @@ const buildLabelHtml = ({
   .name {
     width: 100%; font-weight: 600; font-size: ${px(60)}px; line-height: 1.15;
     word-break: break-word; text-align: center;
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
   }
   .brand { display: block; font-size: 0.65em; }
   .price-row {

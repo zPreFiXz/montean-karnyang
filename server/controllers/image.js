@@ -5,6 +5,7 @@ const {
   UPLOAD_FOLDER,
   isOwnImage,
 } = require("../utils/cloudinaryImage");
+const { cacheImage } = require("../utils/imageCache");
 // รับเฉพาะ data URI รูปภาพ กันการส่ง URL ให้เซิร์ฟเวอร์ไป fetch เอง (SSRF) และกันไฟล์ชนิดอื่น
 const IMAGE_DATA_URI_REGEX = /^data:image\/(png|jpe?g|webp);base64,/;
 // ~5MB หลังถอด base64 (base64 ยาวกว่าข้อมูลจริง ~33%)
@@ -32,6 +33,7 @@ exports.createImage = async (req, res) => {
     ],
   });
 
+  cacheImage(result.secure_url);
   res.json({ publicId: result.public_id, secureUrl: result.secure_url });
 };
 

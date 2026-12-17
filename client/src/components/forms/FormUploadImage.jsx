@@ -4,7 +4,7 @@ import { useEffect, useState, useId, useCallback } from "react";
 import { ImageIcon, ImageOff, X, Upload } from "lucide-react";
 import { toast } from "sonner";
 import ImageCropDialog from "@/components/dialogs/ImageCropDialog";
-import { imageSizeOf, isSquareSize } from "@/utils/image";
+import { imageSizeOf, isSquareSize, localImageOf } from "@/utils/image";
 
 // เพดานของไฟล์ต้นฉบับ รูปถูกย่อเหลือ 720x720 ก่อนส่ง
 // เซิร์ฟเวอร์มีเพดาน ~5MB ที่วัดหลังย่อ จึงเป็นคนละค่ากันโดยตั้งใจ
@@ -224,7 +224,7 @@ const FormUploadImage = ({
                 </div>
               ) : (
                 <img
-                  src={previewImage}
+                  src={localImageOf(previewImage)}
                   alt="รูปภาพอะไหล่"
                   className="h-full w-full object-contain"
                   onError={() => setBrokenSrc(previewImage)}

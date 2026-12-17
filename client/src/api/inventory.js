@@ -26,3 +26,10 @@ export const listUnits = async () => {
 export const listVehicleSuggestions = async () => {
   return await apiClient.get("/inventory/vehicle-suggestions");
 };
+
+// ลิตรน้ำมันเครื่องที่รถรุ่นนี้เคยใช้ต่อบิล { min, max, billCount } ไม่เคยมี = billCount 0
+export const getOilUsage = async (brand, model) => {
+  return await apiClient.get("/inventory/oil-usage", {
+    params: { brand, model },
+  });
+};

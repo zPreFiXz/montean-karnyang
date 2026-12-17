@@ -3,6 +3,10 @@ const { buildPartItemName } = require("../utils/repairItemName");
 const createError = require("../utils/createError");
 const { destroyImageQuietly } = require("../utils/cloudinaryImage");
 const { previewPartLabel, printPartLabel } = require("../utils/printLabel");
+const {
+  withShopPartNumber,
+  nextShopPartNumber,
+} = require("../utils/shopPartNumber");
 
 // ยางส่งมาเป็นล็อต [{ dotCode, quantity }] — สต็อกรวม = ผลรวมทุกล็อต (stockQuantity เป็นตัวเลขหลักที่ต้องตรงกับล็อตเสมอ)
 const normalizeLots = (tireLots) =>
@@ -81,28 +85,35 @@ const partDataFrom = (body, lots, selfId) => ({
 });
 
 exports.createPart = async (req, res) => {
-  const { partNumber, tireLots } = req.body;
+  const { partNumber, tireLots, autoPartNumber } = req.body;
 
-  const part = await prisma.part.findUnique({
-    where: { partNumber },
-  });
+  if (!autoPartNumber) {
+    const part = await prisma.part.findUnique({
+      where: { partNumber },
+    });
 
-  if (part) {
-    createError(400, "รหัสอะไหล่นี้มีอยู่ในระบบแล้ว");
+    if (part) {
+      createError(400, "รหัสอะไหล่นี้มีอยู่ในระบบแล้ว");
+    }
   }
 
   const lots = normalizeLots(tireLots);
 
   const oemNumbers = normalizeOemNumbers(req.body.oemNumbers);
-  const created = await prisma.part.create({
-    data: {
-      ...partDataFrom(req.body, lots),
-      tireLots: lots ? { create: lots } : undefined,
-      oemNumbers: oemNumbers?.length
-        ? { create: oemNumbers.map((number) => ({ number })) }
-        : undefined,
-    },
-  });
+  const create = (number) =>
+    prisma.part.create({
+      data: {
+        ...partDataFrom(req.body, lots),
+        partNumber: number,
+        tireLots: lots ? { create: lots } : undefined,
+        oemNumbers: oemNumbers?.length
+          ? { create: oemNumbers.map((number) => ({ number })) }
+          : undefined,
+      },
+    });
+  const created = autoPartNumber
+    ? await withShopPartNumber(prisma, create)
+    : await create(partNumber);
 
   // ส่งรหัสกลับไป หน้าเว็บจะเปิดรายละเอียดของชิ้นที่เพิ่งเพิ่มได้
   res.json({
@@ -114,14 +125,16 @@ exports.createPart = async (req, res) => {
 
 exports.updatePart = async (req, res) => {
   const { id } = req.params;
-  const { partNumber, tireLots } = req.body;
+  const { partNumber, tireLots, autoPartNumber } = req.body;
 
-  const part = await prisma.part.findUnique({
-    where: { partNumber },
-  });
+  if (!autoPartNumber) {
+    const part = await prisma.part.findUnique({
+      where: { partNumber },
+    });
 
-  if (part && part.id !== Number(id)) {
-    createError(400, "รหัสอะไหล่นี้มีอยู่ในระบบแล้ว");
+    if (part && part.id !== Number(id)) {
+      createError(400, "รหัสอะไหล่นี้มีอยู่ในระบบแล้ว");
+    }
   }
 
   const lots = normalizeLots(tireLots);
@@ -129,47 +142,52 @@ exports.updatePart = async (req, res) => {
   const data = partDataFrom(req.body, lots, Number(id));
   let replacedPublicId = null;
 
-  await prisma.$transaction(async (tx) => {
-    const before = await tx.part.findUnique({
-      where: { id: Number(id) },
-      include: { category: true },
-    });
-    const previousName = buildPartItemName(before);
-    // publicId ไม่ได้ส่งมา = ไม่แตะรูป ส่งมาแล้วต่างจากเดิม (รวมค่าว่าง) = รูปเดิมไม่มีใครใช้แล้ว
-    if (
-      data.publicId !== undefined &&
-      before?.publicId &&
-      before.publicId !== data.publicId
-    ) {
-      replacedPublicId = before.publicId;
-    }
-
-    // ลบล็อตเก่าเสมอ รวมถึงตอนย้ายยางไปหมวดที่กรอกจำนวนตรงๆ ไม่งั้นตอนขายจะตัดจากล็อตที่ไม่ตรงกับสต็อก
-    await tx.tireLot.deleteMany({ where: { partId: Number(id) } });
-    if (lots) data.tireLots = { create: lots };
-    // ฟอร์มส่งรหัสแท้ทั้งชุดมาทุกครั้ง แทนที่ชุดเดิมทั้งหมด
-    const oemNumbers = normalizeOemNumbers(req.body.oemNumbers);
-    if (oemNumbers) {
-      await tx.partOemNumber.deleteMany({ where: { partId: Number(id) } });
-      if (oemNumbers.length) {
-        data.oemNumbers = {
-          create: oemNumbers.map((number) => ({ number })),
-        };
+  const save = (number) => {
+    data.partNumber = number;
+    return prisma.$transaction(async (tx) => {
+      const before = await tx.part.findUnique({
+        where: { id: Number(id) },
+        include: { category: true },
+      });
+      const previousName = buildPartItemName(before);
+      // publicId ไม่ได้ส่งมา = ไม่แตะรูป ส่งมาแล้วต่างจากเดิม (รวมค่าว่าง) = รูปเดิมไม่มีใครใช้แล้ว
+      if (
+        data.publicId !== undefined &&
+        before?.publicId &&
+        before.publicId !== data.publicId
+      ) {
+        replacedPublicId = before.publicId;
       }
-    }
-    const part = await tx.part.update({
-      where: { id: Number(id) },
-      data,
-      include: { category: true },
-    });
 
-    // ชื่อในบิลตามชื่อในคลัง ยกเว้นบรรทัดที่ถูกพิมพ์ชื่อทับ (ชื่อยังตรงกับที่ระบบเคยประกอบ = ไม่เคยถูกแก้)
-    // บริการไม่ทำแบบนี้ เพราะชื่อบนบรรทัดบริการช่างพิมพ์เอง
-    await tx.repairItem.updateMany({
-      where: { partId: Number(id), itemName: previousName },
-      data: { itemName: buildPartItemName(part) },
+      // ลบล็อตเก่าเสมอ รวมถึงตอนย้ายยางไปหมวดที่กรอกจำนวนตรงๆ ไม่งั้นตอนขายจะตัดจากล็อตที่ไม่ตรงกับสต็อก
+      await tx.tireLot.deleteMany({ where: { partId: Number(id) } });
+      if (lots) data.tireLots = { create: lots };
+      // ฟอร์มส่งรหัสแท้ทั้งชุดมาทุกครั้ง แทนที่ชุดเดิมทั้งหมด
+      const oemNumbers = normalizeOemNumbers(req.body.oemNumbers);
+      if (oemNumbers) {
+        await tx.partOemNumber.deleteMany({ where: { partId: Number(id) } });
+        if (oemNumbers.length) {
+          data.oemNumbers = {
+            create: oemNumbers.map((number) => ({ number })),
+          };
+        }
+      }
+      const part = await tx.part.update({
+        where: { id: Number(id) },
+        data,
+        include: { category: true },
+      });
+
+      // ชื่อในบิลตามชื่อในคลัง ยกเว้นบรรทัดที่ถูกพิมพ์ชื่อทับ (ชื่อยังตรงกับที่ระบบเคยประกอบ = ไม่เคยถูกแก้)
+      // บริการไม่ทำแบบนี้ เพราะชื่อบนบรรทัดบริการช่างพิมพ์เอง
+      await tx.repairItem.updateMany({
+        where: { partId: Number(id), itemName: previousName },
+        data: { itemName: buildPartItemName(part) },
+      });
     });
-  });
+  };
+  if (autoPartNumber) await withShopPartNumber(prisma, save);
+  else await save(partNumber);
 
   await destroyImageQuietly(replacedPublicId);
 
@@ -256,6 +274,11 @@ exports.checkPartNumber = async (req, res) => {
     select: { id: true, brand: true, name: true },
   });
   res.json({ part: part && part.id !== excludeId ? part : null });
+};
+
+// เลขที่จะได้ถ้าบันทึกตอนนี้ ไว้โชว์ในช่องกรอก ตอนบันทึกจริงออกเลขใหม่อีกครั้งเผื่อมีคนบันทึกก่อน
+exports.getNextShopPartNumber = async (req, res) => {
+  res.json({ partNumber: await nextShopPartNumber(prisma) });
 };
 
 exports.listPartHints = async (req, res) => {

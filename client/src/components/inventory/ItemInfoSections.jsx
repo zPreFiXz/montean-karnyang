@@ -36,7 +36,11 @@ const ItemInfoSections = ({
       )}
       {!isService && item.oemNumbers?.length > 0 && (
         <InfoRow label="รหัสอะไหล่แท้:">
-          {item.oemNumbers.map(({ number }) => number).join(", ")}
+          {item.oemNumbers.map(({ number }) => (
+            <span key={number} className="block">
+              {number}
+            </span>
+          ))}
         </InfoRow>
       )}
       <InfoRow label="หมวดหมู่:">{item.category?.name}</InfoRow>
@@ -51,7 +55,7 @@ const ItemInfoSections = ({
 
   const priceRows = (
     <>
-      {showCost && !isService && item.costPrice && (
+      {showCost && !isService && Number(item.costPrice) > 0 && (
         <InfoRow label="ราคาต้นทุน:">
           {formatCurrency(Number(item.costPrice))}
         </InfoRow>

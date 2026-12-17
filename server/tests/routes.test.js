@@ -24,6 +24,11 @@ test("เส้นที่ชื่อชนกับ :id ต้องถูก
     "/inventory/vehicle-suggestions",
   );
   assert.equal(
+    firstMatch("get", "/inventory/oil-usage"),
+    "/inventory/oil-usage",
+  );
+  assert.equal(firstMatch("get", "/parts/next-number"), "/parts/next-number");
+  assert.equal(
     firstMatch("get", "/customers/organizations"),
     "/customers/organizations",
   );
