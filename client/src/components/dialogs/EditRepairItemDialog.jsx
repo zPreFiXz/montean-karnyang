@@ -35,6 +35,8 @@ const EditRepairItemDialog = ({
   isPartLine = false,
   isDiscountLine = false,
   isTradeInLine = false,
+  // (pickPrice, typedPrice) => node แสดงใต้ช่องราคา เช่นค่าแรงจากบิลที่คล้ายกัน
+  renderPriceHint,
 }) => {
   // ส่วนลดเก็บเป็นเลขติดลบ แต่ให้กรอกเป็นเลขบวก ดูจากธงไม่ใช่ชื่อ เพราะส่วนลดเปลี่ยนชื่อได้
   const isDiscount = isDiscountItem({ name: currentName, isDiscountLine });
@@ -68,6 +70,7 @@ const EditRepairItemDialog = ({
     watch,
     reset,
     getValues,
+    setValue,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(editNamePriceSchemaFor(nameLabel)),
@@ -233,6 +236,15 @@ const EditRepairItemDialog = ({
                       e.target.value = e.target.value.replace(/[^0-9]/g, "");
                     }}
                   />
+
+                  {isOpen &&
+                    renderPriceHint?.(
+                      (value) =>
+                        setValue("price", String(value), {
+                          shouldValidate: true,
+                        }),
+                      watchedPrice,
+                    )}
                 </div>
               </div>
             </form>

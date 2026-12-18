@@ -13,6 +13,7 @@ import {
 import FormInput from "@/components/forms/FormInput";
 import AddRepairItemDialog from "@/components/dialogs/AddRepairItemDialog";
 import EditRepairItemDialog from "@/components/dialogs/EditRepairItemDialog";
+import LaborPriceHint from "@/components/bill/LaborPriceHint";
 import ConfirmDialog from "@/components/dialogs/ConfirmDialog";
 import { scrollToNewRow } from "@/utils/scroll";
 import BillTotal from "@/components/bill/BillTotal";
@@ -23,6 +24,7 @@ import { listParts } from "@/api/part";
 import { repairSchema } from "@/utils/schemas";
 import { SUSPENSION_CATEGORY } from "@/constants/categories";
 import {
+  DEFAULT_LABOR_SERVICE_NAME,
   isPartLikeItem,
   isDiscountItem,
   isTradeInItem,
@@ -681,6 +683,21 @@ const RepairCreate = () => {
         isPartLine={isPartLikeItem(editingItem)}
         isDiscountLine={isDiscountItem(editingItem)}
         isTradeInLine={isTradeInItem(editingItem)}
+        renderPriceHint={
+          editingItem?.category?.name === "บริการ" &&
+          (editingItem?.name || "").trim() === DEFAULT_LABOR_SERVICE_NAME
+            ? (pickPrice, typedPrice) => (
+                <LaborPriceHint
+                  items={repairItems}
+                  brand={watch("brand")}
+                  model={watch("model")}
+                  excludeId={location.state?.editRepairId}
+                  onPick={pickPrice}
+                  typedPrice={typedPrice}
+                />
+              )
+            : undefined
+        }
       />
 
       <ConfirmDialog

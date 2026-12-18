@@ -44,7 +44,11 @@ const download = async (imagePath) => {
   const res = await fetch(cloudinaryUrlOf(imagePath), {
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new Error(`Cloudinary ${res.status}`);
+  if (!res.ok) {
+    throw Object.assign(new Error(`Cloudinary ${res.status}`), {
+      status: res.status,
+    });
+  }
   const data = Buffer.from(await res.arrayBuffer());
   await fs.mkdir(CACHE_DIR, { recursive: true });
   // เขียนไฟล์ชั่วคราวแล้วค่อยเปลี่ยนชื่อ ไฟล์ที่เขียนค้างครึ่งเดียวจะไม่ถูกส่งไปเป็นรูปเสีย
@@ -119,6 +123,37 @@ const fetchMissing = async (paths) => {
   return fetched;
 };
 
+// รูปที่ไม่มีบน Cloudinary แล้ว (404) มีสำเนาในเครื่องถือว่ายังใช้ได้ เน็ตหลุดไม่นับว่าหาย
+const isImageGone = async (secureUrl) => {
+  const [imagePath] = pathsOf(secureUrl, [PREVIEW_TRANSFORM]);
+  if (!imagePath) return false;
+  try {
+    await fs.access(fileOf(imagePath));
+    return false;
+  } catch {
+    try {
+      await downloadOnce(imagePath);
+      return false;
+    } catch (error) {
+      return error.status === 404;
+    }
+  }
+};
+
+// [{ secureUrl, ... }] → รายการที่รูปหาย ตรวจทีละไม่กี่รูป รูปที่มีสำเนาแล้วไม่ต้องถาม Cloudinary
+const filterGoneImages = async (items) => {
+  const gone = [];
+  const queue = [...items];
+  const worker = async () => {
+    while (queue.length) {
+      const item = queue.shift();
+      if (await isImageGone(item.secureUrl)) gone.push(item);
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return gone;
+};
+
 // รูปที่เพิ่งอัปโหลด เก็บสำเนาทันที ไม่ต้องรอเปิดเซิร์ฟเวอร์ใหม่
 const cacheImage = (secureUrl) =>
   fetchMissing(pathsOf(secureUrl, TRANSFORMS)).catch(() => {});
@@ -150,5 +185,6 @@ module.exports = {
   serveCachedImage,
   warmImageCache,
   cacheImage,
+  filterGoneImages,
   _test: { IMAGE_PATH },
 };

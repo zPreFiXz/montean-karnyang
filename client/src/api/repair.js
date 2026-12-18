@@ -88,3 +88,22 @@ export const setRepairDeposit = async (id, data) => {
 export const setRepairDueDate = async (id, dueDate) => {
   return await apiClient.patch(`/repairs/${id}/due-date`, { dueDate });
 };
+
+// ค่าแรงจากบิลเก่าที่เปลี่ยนอะไหล่ช่วงล่างคล้ายกัน { min, max, sameModel, exact, bills: [{ repairId, date, brand, model, labor, types }] }
+// sameModel = ทุกใบเป็นรถรุ่นนี้, exact = ทุกใบเป็นอะไหล่ชุดเดียวกับบิลนี้
+// items = [{ name, categoryName, quantity }] excludeId = บิลที่กำลังแก้
+export const getLaborSuggestions = async ({
+  brand,
+  model,
+  items,
+  excludeId,
+}) => {
+  return await apiClient.get("/repairs/labor-suggestions", {
+    params: {
+      brand,
+      model,
+      items: JSON.stringify(items),
+      ...(excludeId ? { excludeId } : {}),
+    },
+  });
+};

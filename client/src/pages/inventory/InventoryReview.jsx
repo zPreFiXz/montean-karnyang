@@ -4,7 +4,11 @@ import { ChevronLeft } from "lucide-react";
 import PageSpinner from "@/components/ui/PageSpinner";
 import InventoryCard from "@/components/cards/InventoryCard";
 import RepairItemDetailDialog from "@/components/dialogs/RepairItemDetailDialog";
-import { listInventory, listVehicleSuggestions } from "@/api/inventory";
+import {
+  listBrokenImages,
+  listInventory,
+  listVehicleSuggestions,
+} from "@/api/inventory";
 import { listCategories } from "@/api/category";
 import { listVehicleModels } from "@/api/vehicleModel";
 import {
@@ -37,6 +41,11 @@ const TABS = [
     label: "รหัสอะไหล่ผิดปกติ",
     empty: "ไม่มีอะไหล่ที่รหัสอะไหล่ผิดปกติ",
   },
+  {
+    id: "images",
+    label: "รูปโหลดไม่ได้",
+    empty: "ไม่มีอะไหล่หรือบริการที่รูปโหลดไม่ได้",
+  },
 ];
 
 const keyOf = (item) => `${item.type}-${item.id}`;
@@ -56,6 +65,8 @@ const InventoryReview = () => {
   const [categoryOrder, setCategoryOrder] = useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
   const [reloadToken, setReloadToken] = useState(0);
+  // ต้องถาม Cloudinary ทีละรูปที่ไม่มีสำเนา ช้ากว่าข้อมูลอื่น จึงไม่ให้ทั้งหน้ารอ
+  const [brokenImageKeys, setBrokenImageKeys] = useState(null);
 
   useEffect(() => {
     listInventory(null, null)
@@ -64,6 +75,12 @@ const InventoryReview = () => {
     listVehicleSuggestions()
       .then((res) => setSuggestions(res.data || []))
       .catch(toastError);
+    listBrokenImages()
+      .then((res) => setBrokenImageKeys(new Set((res.data || []).map(keyOf))))
+      .catch((error) => {
+        setBrokenImageKeys(new Set());
+        toastError(error);
+      });
   }, [reloadToken]);
 
   useEffect(() => {
@@ -147,11 +164,16 @@ const InventoryReview = () => {
     (item) => item.type === "part" && partNumberReasons.has(item.id),
   );
 
+  const brokenImageItems = (inventory || []).filter((item) =>
+    brokenImageKeys?.has(keyOf(item)),
+  );
+
   const lists = {
     "min-stock": minStockItems,
     vehicles: vehicleItems,
     names: nameItems,
     "part-numbers": partNumberItems,
+    images: brokenImageItems,
   };
   const items = lists[tab];
 
@@ -210,14 +232,16 @@ const InventoryReview = () => {
               }`}
             >
               {item.label}
-              {!isLoading && ` (${lists[item.id].length})`}
+              {!isLoading &&
+                (item.id !== "images" || brokenImageKeys) &&
+                ` (${lists[item.id].length})`}
             </button>
           ))}
         </div>
       </div>
 
       <div className="bg-surface shadow-primary mt-4 flex w-full flex-1 flex-col rounded-tl-2xl rounded-tr-2xl px-5 pb-28 xl:pb-4">
-        {isLoading ? (
+        {isLoading || (tab === "images" && !brokenImageKeys) ? (
           <PageSpinner />
         ) : items.length === 0 ? (
           <div className="flex flex-1 items-center justify-center">

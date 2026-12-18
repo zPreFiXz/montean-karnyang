@@ -29,6 +29,14 @@ test("เส้นที่ชื่อชนกับ :id ต้องถูก
   );
   assert.equal(firstMatch("get", "/parts/next-number"), "/parts/next-number");
   assert.equal(
+    firstMatch("get", "/repairs/labor-suggestions"),
+    "/repairs/labor-suggestions",
+  );
+  assert.equal(
+    firstMatch("get", "/inventory/broken-images"),
+    "/inventory/broken-images",
+  );
+  assert.equal(
     firstMatch("get", "/customers/organizations"),
     "/customers/organizations",
   );

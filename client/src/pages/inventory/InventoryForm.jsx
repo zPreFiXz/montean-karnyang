@@ -404,10 +404,8 @@ const InventoryForm = () => {
         uploadedPublicId = image.publicId;
         // รูปเก่าเซิร์ฟเวอร์ลบให้เองหลังบันทึกสำเร็จ ลบก่อนแล้วบันทึกไม่ผ่าน อะไหล่จะชี้ไปรูปที่ไม่มีแล้ว
       } else if (selectedImage && typeof selectedImage === "string") {
-        image = {
-          publicId: inventory?.publicId,
-          secureUrl: inventory?.secureUrl,
-        };
+        // ไม่ได้เปลี่ยนรูป ไม่ส่งรูปไป ฟอร์มที่เปิดค้างจะได้ไม่เขียนรูปที่อีกเครื่องเปลี่ยนแล้ว (และถูกลบแล้ว) กลับมา
+        image = undefined;
       } else if (selectedImage === null && isEdit) {
         image = {
           publicId: null,

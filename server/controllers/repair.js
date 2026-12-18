@@ -1,5 +1,10 @@
 const prisma = require("../config/prisma");
 const createError = require("../utils/createError");
+const {
+  LABOR_PART_CATEGORIES,
+  laborTypesOf,
+  suggestLabor,
+} = require("../utils/laborSuggestion");
 const { OIL_SOURCE_SELECT, withOilKitStock } = require("../utils/oilKit");
 const { buildReceiptHtml, buildJobSheetHtml } = require("../utils/receiptHtml");
 const { printReceipt, htmlToImages } = require("../utils/printReceipt");
@@ -919,4 +924,105 @@ exports.renderRepairImages = async (req, res) => {
   });
   const images = await htmlToImages(html);
   res.json({ images });
+};
+
+// ค่าแรงจากบิลเก่าที่เปลี่ยนอะไหล่ช่วงล่างคล้ายกัน
+// GET /repairs/labor-suggestions?brand=&model=&excludeId=&items=[{ name, categoryName, quantity }]
+exports.getLaborSuggestions = async (req, res) => {
+  let lines = [];
+  try {
+    lines = JSON.parse(req.query.items || "[]");
+  } catch {
+    createError(400, "รายการซ่อมไม่ถูกต้อง");
+  }
+  if (!Array.isArray(lines)) createError(400, "รายการซ่อมไม่ถูกต้อง");
+  const types = laborTypesOf(lines);
+  const empty = {
+    min: null,
+    max: null,
+    sameModel: false,
+    exact: false,
+    bills: [],
+  };
+  if (!Object.keys(types).length) return res.json(empty);
+
+  const laborService = await prisma.service.findFirst({
+    where: { name: "ค่าแรง" },
+    select: { id: true },
+  });
+  if (!laborService) return res.json(empty);
+
+  // ราคาที่ตกลงกันจริง ไม่เอาใบเสนอราคาที่ยังไม่ได้ทำ และบิลที่ยกเลิก
+  const repairs = await prisma.repair.findMany({
+    where: {
+      status: { in: ["IN_PROGRESS", "COMPLETED", "PAID", "CREDIT"] },
+      ...(Number(req.query.excludeId)
+        ? { id: { not: Number(req.query.excludeId) } }
+        : {}),
+      repairItems: { some: { serviceId: laborService.id } },
+    },
+    select: {
+      id: true,
+      createdAt: true,
+      vehicle: {
+        select: { vehicleModel: { select: { brand: true, model: true } } },
+      },
+      repairItems: {
+        where: {
+          OR: [
+            { serviceId: laborService.id },
+            { part: { category: { name: { in: LABOR_PART_CATEGORIES } } } },
+          ],
+        },
+        select: {
+          serviceId: true,
+          unitPrice: true,
+          quantity: true,
+          part: {
+            select: { name: true, category: { select: { name: true } } },
+          },
+        },
+      },
+    },
+  });
+
+  const history = repairs.map((repair) => ({
+    repairId: repair.id,
+    date: repair.createdAt,
+    brand: repair.vehicle?.vehicleModel?.brand || null,
+    model: repair.vehicle?.vehicleModel?.model || null,
+    labor: Math.round(
+      repair.repairItems
+        .filter((item) => item.serviceId === laborService.id)
+        .reduce((sum, item) => sum + item.unitPrice * Number(item.quantity), 0),
+    ),
+    types: laborTypesOf(
+      repair.repairItems
+        .filter((item) => item.part)
+        .map((item) => ({
+          name: item.part.name,
+          categoryName: item.part.category?.name,
+          quantity: item.quantity,
+        })),
+    ),
+  }));
+
+  const result = suggestLabor(
+    { types, brand: req.query.brand, model: req.query.model },
+    history,
+  );
+  res.json({
+    min: result.min,
+    max: result.max,
+    sameModel: result.sameModel,
+    exact: result.exact,
+    bills: result.bills.map((bill) => ({
+      repairId: bill.repairId,
+      date: bill.date,
+      brand: bill.brand,
+      model: bill.model,
+      labor: bill.labor,
+      types: bill.types,
+    })),
+  });
 };

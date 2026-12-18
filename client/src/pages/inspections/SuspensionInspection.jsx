@@ -1,6 +1,7 @@
 import FormInput from "@/components/forms/FormInput";
 import AddRepairItemDialog from "@/components/dialogs/AddRepairItemDialog";
 import EditRepairItemDialog from "@/components/dialogs/EditRepairItemDialog";
+import LaborPriceHint from "@/components/bill/LaborPriceHint";
 import PartPreviewDialog from "@/components/dialogs/PartPreviewDialog";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -31,6 +32,7 @@ import { repairSchema } from "@/utils/schemas";
 import { CarRepair } from "@/components/icons/Icons";
 import { toastError } from "@/utils/handleError";
 import {
+  DEFAULT_LABOR_SERVICE_NAME,
   isPartLikeItem,
   isDiscountItem,
   isTradeInItem,
@@ -1012,6 +1014,21 @@ const SuspensionInspection = () => {
         isPartLine={isPartLikeItem(editingItem)}
         isDiscountLine={isDiscountItem(editingItem)}
         isTradeInLine={isTradeInItem(editingItem)}
+        renderPriceHint={
+          editingItem?.category?.name === "บริการ" &&
+          (editingItem?.name || "").trim() === DEFAULT_LABOR_SERVICE_NAME
+            ? (pickPrice, typedPrice) => (
+                <LaborPriceHint
+                  items={buildAllRepairItems()}
+                  brand={watch("brand")}
+                  model={watch("model")}
+                  excludeId={location.state?.editRepairId}
+                  onPick={pickPrice}
+                  typedPrice={typedPrice}
+                />
+              )
+            : undefined
+        }
       />
 
       <ConfirmDialog

@@ -27,6 +27,11 @@ export const listVehicleSuggestions = async () => {
   return await apiClient.get("/inventory/vehicle-suggestions");
 };
 
+// อะไหล่/บริการที่รูปถูกลบออกจาก Cloudinary แล้ว [{ type, id }]
+export const listBrokenImages = async () => {
+  return await apiClient.get("/inventory/broken-images");
+};
+
 // ลิตรน้ำมันเครื่องที่รถรุ่นนี้เคยใช้ต่อบิล { min, max, billCount } ไม่เคยมี = billCount 0
 export const getOilUsage = async (brand, model) => {
   return await apiClient.get("/inventory/oil-usage", {

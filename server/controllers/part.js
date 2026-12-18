@@ -7,6 +7,7 @@ const {
   withShopPartNumber,
   nextShopPartNumber,
 } = require("../utils/shopPartNumber");
+const { syncEstimatePartPrices } = require("../utils/estimatePrices");
 
 // ยางส่งมาเป็นล็อต [{ dotCode, quantity }] — สต็อกรวม = ผลรวมทุกล็อต (stockQuantity เป็นตัวเลขหลักที่ต้องตรงกับล็อตเสมอ)
 const normalizeLots = (tireLots) =>
@@ -184,6 +185,7 @@ exports.updatePart = async (req, res) => {
         where: { partId: Number(id), itemName: previousName },
         data: { itemName: buildPartItemName(part) },
       });
+      await syncEstimatePartPrices(tx, part.id, part.sellingPrice);
     });
   };
   if (autoPartNumber) await withShopPartNumber(prisma, save);

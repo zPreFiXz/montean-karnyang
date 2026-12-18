@@ -3,6 +3,7 @@ const createError = require("../utils/createError");
 const { OIL_SOURCE_SELECT, withOilKitStock } = require("../utils/oilKit");
 const { loadVehicleSorter } = require("../utils/vehicleOrder");
 const { engineOilRangeOf } = require("../utils/engineOil");
+const { filterGoneImages } = require("../utils/imageCache");
 const {
   buildPartItemName,
   buildServiceItemName,
@@ -437,6 +438,26 @@ exports.listVehicleSuggestions = async (req, res) => {
         repairCount: repairIds.size,
       })),
   );
+};
+
+// อะไหล่/บริการที่รูปถูกลบออกจาก Cloudinary แล้ว ต้องเลือกรูปใหม่ [{ type, id }]
+// GET /inventory/broken-images
+exports.listBrokenImages = async (req, res) => {
+  const [parts, services] = await Promise.all([
+    prisma.part.findMany({
+      where: { secureUrl: { not: null } },
+      select: { id: true, secureUrl: true },
+    }),
+    prisma.service.findMany({
+      where: { secureUrl: { not: null } },
+      select: { id: true, secureUrl: true },
+    }),
+  ]);
+  const gone = await filterGoneImages([
+    ...parts.map((part) => ({ ...part, type: "part" })),
+    ...services.map((service) => ({ ...service, type: "service" })),
+  ]);
+  res.json(gone.map(({ type, id }) => ({ type, id })));
 };
 
 // ลิตรน้ำมันเครื่องที่รถรุ่นนี้เคยใช้ต่อบิล (ช่วงต่ำสุด-สูงสุด) แนะนำตอนเลือกน้ำมันลงบิล
