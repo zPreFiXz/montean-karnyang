@@ -357,6 +357,10 @@ const RepairCreate = () => {
     repairItems.length > 0 ||
     isDraftWorthSaving({ repairData: watchedValues, repairItems });
 
+  // งานที่มีรถเปิดบิลไว้ก่อนได้ รถเข้าร้านแล้วค่อยเพิ่มรายการทีหลัง
+  const canStartWithoutItems = !isSale && !hasNoVehicle;
+  const emptyItemsText = isSale ? "กรุณาเพิ่มอะไหล่" : "กรุณาเพิ่มรายการซ่อม";
+
   const onSubmit = async (data) => {
     setIsLoading(true);
     try {
@@ -455,6 +459,8 @@ const RepairCreate = () => {
     </div>
   );
 
+  const showEmptyItems = repairItems.length === 0 && !canStartWithoutItems;
+
   const totalBox = (
     <BillTotal
       count={countDisplayedItems(repairItems)}
@@ -463,6 +469,47 @@ const RepairCreate = () => {
         0,
       )}
     />
+  );
+
+  // งานที่มีรถไม่สลับไปหน้าว่าง แถวสุดท้ายยุบแล้วกล่องรวมจางออกแต่คงที่ไว้ ปุ่มถัดไปไม่ขยับ
+  const isEmptyingRows =
+    repairItems.length === 0 ||
+    (repairItems.length === 1 && bill.leavingIndex === 0);
+  const itemsBlock = canStartWithoutItems ? (
+    <div className="relative">
+      <div className="min-h-27">
+        <BillItemRows
+          bill={bill}
+          onRowClick={handlePriceClick}
+          transitionPrefix="repair-item"
+        />
+      </div>
+      <div
+        aria-hidden={isEmptyingRows}
+        className={`transition-opacity duration-150 ${
+          isEmptyingRows ? "invisible opacity-0" : "opacity-100"
+        }`}
+      >
+        {totalBox}
+      </div>
+      <p
+        aria-hidden={!isEmptyingRows}
+        className={`text-subtle-light pointer-events-none absolute inset-x-0 top-4 bottom-0 flex items-center justify-center text-xl transition-opacity duration-150 md:text-[22px] ${
+          isEmptyingRows ? "opacity-100" : "opacity-0"
+        }`}
+      >
+        ไม่มีรายการซ่อม
+      </p>
+    </div>
+  ) : (
+    <>
+      <BillItemRows
+        bill={bill}
+        onRowClick={handlePriceClick}
+        transitionPrefix="repair-item"
+      />
+      {totalBox}
+    </>
   );
 
   return (
@@ -604,28 +651,19 @@ const RepairCreate = () => {
 
           <div className="bg-surface shadow-primary mt-4 flex w-full flex-1 flex-col rounded-tl-2xl rounded-tr-2xl xl:hidden">
             {itemsHeader}
-            {repairItems.length === 0 ? (
-              <div className={hasNoVehicle ? "flex flex-1 flex-col" : ""}>
-                <div
-                  className={`flex items-center justify-center ${
-                    hasNoVehicle ? "min-h-57 flex-1" : "h-57 xl:h-auto"
-                  }`}
-                >
+            {showEmptyItems ? (
+              <div className="flex flex-1 flex-col">
+                <div className="flex min-h-57 flex-1 items-center justify-center">
                   <p className="text-subtle-light text-xl md:text-[22px]">
-                    {isSale ? "กรุณาเพิ่มอะไหล่" : "กรุณาเพิ่มรายการซ่อม"}
+                    {emptyItemsText}
                   </p>
                 </div>
                 <div className="pb-23" />
               </div>
             ) : (
               <div className="pb-5">
-                <BillItemRows
-                  bill={bill}
-                  onRowClick={handlePriceClick}
-                  transitionPrefix="repair-item"
-                />
-                {totalBox}
-                <div className="flex justify-center pb-23">
+                {itemsBlock}
+                <div className="flex justify-center pb-28">
                   <FormButton label="ถัดไป" isLoading={isLoading} />
                 </div>
               </div>
@@ -637,23 +675,15 @@ const RepairCreate = () => {
       <div className="hidden w-1/2 xl:block">
         <div className="bg-surface shadow-primary h-fit rounded-lg">
           {itemsHeader}
-          {repairItems.length === 0 ? (
-            <div>
-              <div className="flex h-57 items-center justify-center">
-                <p className="text-subtle-light text-xl md:text-[22px]">
-                  {isSale ? "กรุณาเพิ่มอะไหล่" : "กรุณาเพิ่มรายการซ่อม"}
-                </p>
-              </div>
+          {showEmptyItems ? (
+            <div className="flex h-57 items-center justify-center">
+              <p className="text-subtle-light text-xl md:text-[22px]">
+                {emptyItemsText}
+              </p>
             </div>
           ) : (
             <div>
-              <BillItemRows
-                bill={bill}
-                onRowClick={handlePriceClick}
-                transitionPrefix="repair-item"
-              />
-
-              {totalBox}
+              {itemsBlock}
               <div className="flex justify-center pb-4">
                 <FormButton
                   label="ถัดไป"

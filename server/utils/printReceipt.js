@@ -77,6 +77,18 @@ const withPage = async (html, work, viewport = A5_VIEWPORT) => {
   }
 };
 
+// เปิด Chrome และให้ถอดฟอนต์ไว้ตั้งแต่เปิดเซิร์ฟเวอร์ ใบแรกหลังรีสตาร์ทจะไม่ต้องรอเพิ่มอีกวินาทีกว่า
+const warmUpPrinting = async () => {
+  const { FONT_FACES } = require("./receiptHtml");
+  const weights = [400, 600]
+    .map((weight) => `<p style="font-weight:${weight}">ใบเสร็จรับเงิน 0123</p>`)
+    .join("");
+  await withPage(
+    `<!DOCTYPE html><html><head><style>${FONT_FACES}</style></head><body style="font-family:Athiti">${weights}</body></html>`,
+    (page) => page.pdf({ format: "A5" }),
+  );
+};
+
 const htmlToPdf = (html) =>
   withPage(html, (page) =>
     page.pdf({
@@ -138,34 +150,49 @@ const isLabelPrinterPort = (portName, labelHost) =>
     String(portName || ""),
   );
 
+// รายชื่อ สถานะ พอร์ต และเครื่องเริ่มต้น ถามใน PowerShell รอบเดียว เปิด PowerShell บนเครื่องร้านแต่ละรอบช้าเกือบวินาที
+// ถามสถานะ (Get-Printer) ไม่ได้ก็ยังได้รายชื่อ ปล่อยพิมพ์ต่อดีกว่าบล็อกเพราะตัวเช็กเอง
+const WINDOWS_PRINTER_QUERY = [
+  "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
+  "$status = @{}",
+  'try { Get-Printer -ErrorAction Stop | ForEach-Object { $status[$_.Name] = "$($_.PrinterStatus)" } } catch {}',
+  'Get-CimInstance Win32_Printer | ForEach-Object { "$($_.Name)`t$($status[$_.Name])`t$($_.PortName)`t$($_.Default)" }',
+].join("; ");
+
+const parseWindowsPrinters = (text) =>
+  String(text || "")
+    .split(/\r?\n/)
+    .map((line) => line.split("\t"))
+    .filter(([name]) => name && name.trim())
+    .map(([name, status = "", portName = "", isDefault = ""]) => ({
+      name: name.trim(),
+      status: status.trim(),
+      portName: portName.trim(),
+      isDefault: /^true$/i.test(isDefault.trim()),
+    }));
+
 // คิวพิมพ์ของระบบปฏิบัติการรับงานได้เสมอ ถึงเครื่องพิมพ์จะไม่ได้เสียบอยู่
 // งานจะไปค้างในคิวเงียบๆ แล้วคนกดจะนึกว่าพิมพ์ไปแล้ว จึงต้องเช็กสถานะก่อนส่ง
 // คืนชื่อเครื่องที่จะส่งงานไป
 const ensurePrinterReady = async (printerName) => {
   if (os.platform() === "win32") {
-    const printer = require("pdf-to-printer");
-    const printers = await printer.getPrinters().catch(() => []);
+    const printers = parseWindowsPrinters(
+      await run("powershell", [
+        "-NoProfile",
+        "-Command",
+        WINDOWS_PRINTER_QUERY,
+      ]).catch(() => ""),
+    );
     if (printers.length === 0) {
       createError(503, "ไม่พบเครื่องพิมพ์ กรุณาตรวจสอบสายและเปิดเครื่องพิมพ์");
     }
 
-    const defaultPrinter = printerName
-      ? null
-      : await printer.getDefaultPrinter().catch(() => null);
     const target = pickReceiptPrinter(
       printers,
       printerName,
-      defaultPrinter?.name,
+      printers.find((item) => item.isDefault)?.name,
     );
-
-    // ถามสถานะและพอร์ตจริงของเครื่อง ถ้าถามไม่ได้ก็ปล่อยผ่าน ดีกว่าบล็อกการพิมพ์เพราะตัวเช็กเอง
-    const info = await run("powershell", [
-      "-NoProfile",
-      "-Command",
-      // ชื่อเครื่องที่มี ' อยู่ต้องเขียนเป็น '' ไม่งั้นคำสั่ง PowerShell ขาดกลางทาง
-      `$p = Get-Printer -Name '${target.replace(/'/g, "''")}'; "$($p.PrinterStatus)|$($p.PortName)"`,
-    ]).catch(() => "");
-    const [status = "", portName = ""] = String(info).trim().split("|");
+    const { status, portName } = printers.find((item) => item.name === target);
 
     if (isLabelPrinterPort(portName, labelPrinterHost())) {
       createError(
@@ -265,5 +292,6 @@ module.exports = {
   printReceipt,
   htmlToImages,
   withPage,
-  _test: { pickReceiptPrinter, isLabelPrinterPort },
+  warmUpPrinting,
+  _test: { pickReceiptPrinter, isLabelPrinterPort, parseWindowsPrinters },
 };

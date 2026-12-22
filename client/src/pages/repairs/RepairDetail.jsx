@@ -1,3 +1,4 @@
+import EmptyItemsText from "@/components/bill/EmptyItemsText";
 import PageSpinner from "@/components/ui/PageSpinner";
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router";
@@ -750,24 +751,28 @@ const RepairDetail = () => {
                   onItemClick={setPreviewItem}
                 />
               )}
-              <div
-                className={`${statusInfo.softBorder} ${statusInfo.softBg} mx-5 mb-4 rounded-lg border bg-gradient-to-r p-4`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex flex-col">
-                    <p className="text-subtle-dark text-xl font-semibold md:text-[22px]">
-                      รวม {countDisplayedItems(repair.repairItems)} รายการ
-                    </p>
-                  </div>
-                  <div className="flex flex-col items-end">
-                    <p
-                      className={`text-2xl font-semibold md:text-[26px] ${statusInfo.color}`}
-                    >
-                      {formatCurrency(Number(repair.totalPrice))}
-                    </p>
+              {repair.repairItems?.length === 0 ? (
+                <EmptyItemsText className="mb-4" />
+              ) : (
+                <div
+                  className={`${statusInfo.softBorder} ${statusInfo.softBg} mx-5 mb-4 rounded-lg border bg-gradient-to-r p-4`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex flex-col">
+                      <p className="text-subtle-dark text-xl font-semibold md:text-[22px]">
+                        รวม {countDisplayedItems(repair.repairItems)} รายการ
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-end">
+                      <p
+                        className={`text-2xl font-semibold md:text-[26px] ${statusInfo.color}`}
+                      >
+                        {formatCurrency(Number(repair.totalPrice))}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
               {repair.description && (
                 <div className="mb-4 px-5">
                   <p className="text-normal mb-4 text-[22px] font-semibold md:text-2xl">

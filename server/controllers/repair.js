@@ -291,6 +291,11 @@ exports.createRepair = async (req, res) => {
   const isSale = type === "SALE";
   const skipVehicle = isSale || !!noVehicle;
 
+  // เปิดบิลไว้ก่อนแล้วค่อยเพิ่มรายการได้เฉพาะงานที่มีรถ บิลขายรับเงินทันที บิลไม่มีรถไม่มีอะไรให้ระบุ
+  if (skipVehicle && !repairItems?.length) {
+    createError(400, "กรุณาเพิ่มอย่างน้อย 1 รายการ");
+  }
+
   // บิลเครดิตใหม่ หน้าเว็บพาไปกองเครดิตของประเภทลูกค้า (หน่วยงาน ร้านค้า หรือลูกค้าทั่วไป)
   let organizationType = null;
 
@@ -401,6 +406,14 @@ exports.updateRepair = async (req, res) => {
 
     if (currentRepair?.status === "CANCELLED") {
       createError(400, CANNOT_EDIT_CANCELLED);
+    }
+    // บิลว่างมีได้เฉพาะงานที่ยังไม่ปิด ปิดงานแล้วมีเลขเอกสารและยอดเงินผูกอยู่
+    if (
+      !repairItems?.length &&
+      (skipVehicle ||
+        !["ESTIMATE", "IN_PROGRESS"].includes(currentRepair?.status))
+    ) {
+      createError(400, "กรุณาเพิ่มอย่างน้อย 1 รายการ");
     }
     if (currentRepair?.depositAmount > Number(totalPrice)) {
       createError(
@@ -668,6 +681,18 @@ exports.updateRepairStatus = async (req, res) => {
     return res.json({
       message: `เปลี่ยนสถานะเป็น${STATUS_TEXT[status]}เรียบร้อยแล้ว`,
     });
+  }
+
+  if (["COMPLETED", "CREDIT", "PAID"].includes(status)) {
+    const itemCount = await prisma.repairItem.count({
+      where: { repairId: Number(id) },
+    });
+    if (itemCount === 0) {
+      createError(
+        400,
+        "เปลี่ยนสถานะไม่ได้ เพราะบิลนี้ไม่มีรายการซ่อม กรุณาเพิ่มรายการก่อน",
+      );
+    }
   }
 
   const data = { status };

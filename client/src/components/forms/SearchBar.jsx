@@ -1,7 +1,7 @@
 import { useSearchParams } from "react-router";
 import { Search, X } from "lucide-react";
 import { useDebouncedCallback } from "use-debounce";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
 
 // คำค้นถูกเอาไปแสดงในข้อความ "ไม่พบรายการที่ตรงกับ ..." ด้วย จึงจำกัดความยาวไว้ที่ต้นทาง
@@ -16,19 +16,28 @@ const SearchBar = ({
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [inputValue, setInputValue] = useState("");
+  // ค่าที่ส่งไปแล้วแต่ URL ยังตามไม่ถึง (ล่าสุดอยู่ท้าย)
+  const pendingRef = useRef([]);
 
   const isControlled = onSearch !== null && value !== null;
+  const externalValue = isControlled ? value : searchParams.get("search") || "";
 
+  // URL อัปเดตช้ากว่าการพิมพ์ ถ้ารับค่าที่ตัวเองส่งไปกลับมาจะทับตัวที่พิมพ์ต่อ
   useEffect(() => {
-    if (isControlled) {
-      setInputValue(value);
-    } else {
-      const searchParam = searchParams.get("search") || "";
-      setInputValue(searchParam);
+    const pending = pendingRef.current;
+    const index = pending.indexOf(externalValue);
+    if (index !== -1) {
+      pendingRef.current = pending.slice(index + 1);
+      return;
     }
-  }, [isControlled, value, searchParams]);
+    pendingRef.current = [];
+    updateSearch.cancel();
+    setInputValue(externalValue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalValue]);
 
   const updateSearch = useDebouncedCallback((value) => {
+    pendingRef.current = [...pendingRef.current, value];
     if (isControlled) {
       onSearch(value);
     } else {
@@ -50,6 +59,8 @@ const SearchBar = ({
   };
 
   const handleClear = () => {
+    updateSearch.cancel();
+    pendingRef.current = [...pendingRef.current, ""];
     setInputValue("");
     if (isControlled) {
       onSearch("");

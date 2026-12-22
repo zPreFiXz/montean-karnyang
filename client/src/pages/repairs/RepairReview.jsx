@@ -11,6 +11,7 @@ import {
 } from "@/utils/repairItemGroups";
 import { useEffect, useState } from "react";
 import BillTotal from "@/components/bill/BillTotal";
+import EmptyItemsText from "@/components/bill/EmptyItemsText";
 import FormButton from "@/components/forms/FormButton";
 import RepairItemCard from "@/components/cards/RepairItemCard";
 import { formatPhone, getProvinceName } from "@/utils/formats";
@@ -542,7 +543,11 @@ const RepairReview = () => {
               <div className="px-5">{renderItemList()}</div>
             </div>
 
-            <BillTotal count={displayedItemCount} total={totalPrice} />
+            {repairItems.length === 0 ? (
+              <EmptyItemsText />
+            ) : (
+              <BillTotal count={displayedItemCount} total={totalPrice} />
+            )}
             <div className="flex justify-center pb-28">
               <FormButton
                 label={confirmLabel}
@@ -577,7 +582,11 @@ const RepairReview = () => {
           </div>
           <div className="px-5 pt-4">{renderItemList()}</div>
 
-          <BillTotal count={displayedItemCount} total={totalPrice} />
+          {repairItems.length === 0 ? (
+            <EmptyItemsText />
+          ) : (
+            <BillTotal count={displayedItemCount} total={totalPrice} />
+          )}
           <div className="flex justify-center pb-4">
             <FormButton
               label={confirmLabel}
