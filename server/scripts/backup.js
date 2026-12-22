@@ -1,11 +1,18 @@
-// สำรองฐานข้อมูลทุกวันเป็น .zip ใส่รหัส (AES-256) ข้างในเป็นไฟล์ .sql
-// เปิดด้วย 7-Zip หรือ WinRAR แล้วนำเข้า DBeaver ได้เลย เก็บในเครื่อง และคัดลอกไปโฟลเดอร์ Google Drive
-// ตั้งค่าใน .env: BACKUP_PASSWORD (จำเป็น), BACKUP_DIR, BACKUP_DRIVE_DIR, BACKUP_KEEP_DAYS, MYSQLDUMP_PATH
+// สำรองฐานข้อมูลเป็น .zip ใส่รหัส (AES-256) ข้างในเป็นไฟล์ .sql ตั้ง Task Scheduler ให้รันทุก 2 ชั่วโมงช่วงร้านเปิด
+// เปิดด้วย 7-Zip หรือ WinRAR แล้วนำเข้า DBeaver ได้เลย เก็บในเครื่อง และคัดลอกไปโฟลเดอร์ Google Drive แยกโฟลเดอร์ตามวัน
+// ตั้งค่าใน .env: BACKUP_PASSWORD (จำเป็น), BACKUP_DIR, BACKUP_DRIVE_DIR, BACKUP_KEEP_DAYS, BACKUP_KEEP_ALL_DAYS, MYSQLDUMP_PATH
+// สำรองไม่สำเร็จส่ง Telegram ผ่านบอทเดียวกับลงเวลา (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_IDS)
 const fs = require("fs");
 const os = require("os");
 const fsp = require("fs/promises");
 const path = require("path");
 const { spawn } = require("child_process");
+const {
+  backupBaseName,
+  backupPrefixesOf,
+  dayFolderOf,
+  removeOldBackups,
+} = require("../utils/backupRetention");
 
 // อ่าน .env จากโฟลเดอร์ server เสมอ ไม่ขึ้นกับว่า Task Scheduler เปิดสคริปต์จากโฟลเดอร์ไหน
 require("dotenv").config({
@@ -13,14 +20,15 @@ require("dotenv").config({
   quiet: true,
 });
 
-// ตั้งชื่อแบบเดียวกับที่ DBeaver ตั้งตอนสั่ง Dump เช่น dump-montean_karnyang-202611172251
-const prefixOf = (database) => `dump-${database}-`;
 const FILE_SUFFIX = ".zip";
 // ค่าเริ่มต้นอยู่นอกโปรเจค ไฟล์สำรองมีข้อมูลลูกค้า ห้ามหลุดขึ้น git
 const BACKUP_DIR =
   process.env.BACKUP_DIR || path.join(os.homedir(), "montean-backups");
 const DRIVE_DIR = process.env.BACKUP_DRIVE_DIR || "";
 const KEEP_DAYS = Number(process.env.BACKUP_KEEP_DAYS || 30);
+// ช่วงนี้เก็บทุกรอบ เก่ากว่านั้นเหลือวันละไฟล์ (ไฟล์ล่าสุดของวัน) จนครบ KEEP_DAYS
+// ค่าเริ่มต้นเก็บทุกรอบตลอด KEEP_DAYS ไฟล์ละราว 300 KB วันละ 9 รอบ 30 วันยังไม่ถึง 100 MB
+const KEEP_ALL_DAYS = Number(process.env.BACKUP_KEEP_ALL_DAYS || KEEP_DAYS);
 
 // วินโดวส์มักไม่ได้ใส่ MySQL ไว้ใน PATH จึงไล่หาตำแหน่งติดตั้งปกติด้วย
 const findMysqldump = () => {
@@ -40,30 +48,43 @@ const findMysqldump = () => {
   return found || (fs.existsSync(xampp) ? xampp : "mysqldump");
 };
 
-const stamp = (date = new Date()) => {
-  const p = (n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}${p(date.getHours())}${p(date.getMinutes())}`;
-};
-
 const log = async (message) => {
   const line = `${new Date().toLocaleString("th-TH")} ${message}\n`;
   process.stdout.write(line);
   await fsp.appendFile(path.join(BACKUP_DIR, "backup.log"), line);
 };
 
-const removeOld = async (dir, prefix) => {
-  const cutoff = Date.now() - KEEP_DAYS * 86_400_000;
-  const names = await fsp.readdir(dir).catch(() => []);
-  let removed = 0;
-  for (const name of names) {
-    if (!name.startsWith(prefix) || !name.endsWith(FILE_SUFFIX)) continue;
-    const file = path.join(dir, name);
-    if ((await fsp.stat(file)).mtimeMs < cutoff) {
-      await fsp.unlink(file);
-      removed++;
-    }
-  }
-  return removed;
+const removeOld = (dir, database) =>
+  removeOldBackups(dir, {
+    prefixes: backupPrefixesOf(database),
+    suffix: FILE_SUFFIX,
+    keepAllDays: KEEP_ALL_DAYS,
+    keepDays: KEEP_DAYS,
+  });
+
+// สำรองพลาดต้องมีคนรู้ทันที ไม่งั้นไม่มีไฟล์สำรองมาหลายวันโดยไม่มีใครเห็น
+// ส่งครั้งเดียวไม่ลองซ้ำ สคริปต์รอบถัดไปจะแจ้งอีกถ้ายังพลาดอยู่
+const notifyTelegram = async (text) => {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatIds = (process.env.TELEGRAM_CHAT_IDS || "")
+    .split(/[\s,]+/)
+    .filter(Boolean);
+  if (!token || !chatIds.length) return false;
+  await Promise.all(
+    chatIds.map(async (chatId) => {
+      const response = await fetch(
+        `https://api.telegram.org/bot${token}/sendMessage`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, text }),
+          signal: AbortSignal.timeout(15_000),
+        },
+      );
+      if (!response.ok) throw new Error(`Telegram HTTP ${response.status}`);
+    }),
+  );
+  return true;
 };
 
 const main = async () => {
@@ -81,10 +102,12 @@ const main = async () => {
   const database = decodeURIComponent(url.pathname.replace(/^\//, ""));
   if (!database) throw new Error("อ่านชื่อฐานข้อมูลจาก DATABASE_URL ไม่ได้");
 
-  await fsp.mkdir(BACKUP_DIR, { recursive: true });
-  const baseName = `${prefixOf(database)}${stamp()}`;
+  const startedAt = new Date();
+  const dayFolder = dayFolderOf(startedAt);
+  await fsp.mkdir(path.join(BACKUP_DIR, dayFolder), { recursive: true });
+  const baseName = backupBaseName(database, startedAt);
   const fileName = `${baseName}${FILE_SUFFIX}`;
-  const target = path.join(BACKUP_DIR, fileName);
+  const target = path.join(BACKUP_DIR, dayFolder, fileName);
   const partial = `${target}.part`;
 
   // รหัสผ่านส่งทางตัวแปรสภาพแวดล้อม ไม่ใส่ในบรรทัดคำสั่ง จะได้ไม่โผล่ในรายการโปรเซส
@@ -144,20 +167,29 @@ const main = async () => {
   await log(`สำรองสำเร็จ ${fileName} (${(size / 1024).toFixed(0)} KB)`);
 
   if (DRIVE_DIR) {
-    await fsp.mkdir(DRIVE_DIR, { recursive: true });
-    await fsp.copyFile(target, path.join(DRIVE_DIR, fileName));
+    await fsp.mkdir(path.join(DRIVE_DIR, dayFolder), { recursive: true });
+    await fsp.copyFile(target, path.join(DRIVE_DIR, dayFolder, fileName));
     await log(`คัดลอกไปโฟลเดอร์ Google Drive แล้ว`);
   }
 
   const removed =
-    (await removeOld(BACKUP_DIR, prefixOf(database))) +
-    (DRIVE_DIR ? await removeOld(DRIVE_DIR, prefixOf(database)) : 0);
-  if (removed)
-    await log(`ลบไฟล์สำรองที่เก่ากว่า ${KEEP_DAYS} วัน ${removed} ไฟล์`);
+    (await removeOld(BACKUP_DIR, database)) +
+    (DRIVE_DIR ? await removeOld(DRIVE_DIR, database) : 0);
+  if (removed) await log(`ลบไฟล์สำรองเก่า ${removed} ไฟล์`);
 };
 
 main().catch(async (error) => {
   await fsp.mkdir(BACKUP_DIR, { recursive: true }).catch(() => {});
   await log(`สำรองไม่สำเร็จ: ${error.message}`).catch(() => {});
+  try {
+    const sent = await notifyTelegram(
+      `สำรองฐานข้อมูลไม่สำเร็จ (${new Date().toLocaleString("th-TH")})\n${error.message.slice(0, 500)}\nกรุณาตรวจสอบเครื่องร้าน`,
+    );
+    if (sent) await log("แจ้งเตือนทาง Telegram แล้ว");
+  } catch (notifyError) {
+    await log(`แจ้งเตือนทาง Telegram ไม่สำเร็จ: ${notifyError.message}`).catch(
+      () => {},
+    );
+  }
   process.exitCode = 1;
 });
