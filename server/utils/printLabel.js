@@ -253,7 +253,9 @@ const labelDataOf = (part, { costPrice, supplierCode } = {}) => ({
   partNumber: part.partNumber,
   price: part.sellingPrice,
   unit: part.unit,
-  costCode: costCodeOf(costPrice),
+  // เลือกร้านแต่ทุน 0 พิมพ์แค่รหัสร้าน
+  costCode:
+    supplierCode && Number(costPrice) === 0 ? null : costCodeOf(costPrice),
 });
 
 const previewPartLabel = async (part, { size, costPrice, supplierCode }) => {

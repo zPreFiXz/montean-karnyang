@@ -113,6 +113,10 @@ test("ไม่ระบุร้านแต่มีราคาทุน ร�
       htmlOf({ costPrice: 350, supplierCode: "PM" }),
       /class="secret">PMCEJ</,
     );
+    assert.match(
+      htmlOf({ costPrice: 0, supplierCode: "PM" }),
+      /class="secret">PM</,
+    );
     assert.doesNotMatch(htmlOf({}), /class="secret"/);
   } finally {
     if (original === undefined) delete process.env.LABEL_COST_KEY;
