@@ -16,7 +16,11 @@ import {
   vehicleNameWarnings,
 } from "@/utils/vehicleNameCheck";
 import { suspiciousPartNumberReason } from "@/utils/partNumberCheck";
-import { SERVICE_CATEGORY, USED_TIRE_CATEGORY } from "@/constants/categories";
+import {
+  SERVICE_CATEGORY,
+  USED_TIRE_CATEGORY,
+  VEHICLE_COMPATIBLE_CATEGORIES,
+} from "@/constants/categories";
 import { onKeyActivate } from "@/utils/a11y";
 import { toastError } from "@/utils/handleError";
 
@@ -40,6 +44,11 @@ const TABS = [
     id: "part-numbers",
     label: "รหัสอะไหล่ผิดปกติ",
     empty: "ไม่มีอะไหล่ที่รหัสอะไหล่ผิดปกติ",
+  },
+  {
+    id: "oem",
+    label: "ไม่มีรหัสอะไหล่แท้",
+    empty: "ไม่มีอะไหล่ที่ไม่มีรหัสอะไหล่แท้",
   },
   {
     id: "images",
@@ -164,6 +173,14 @@ const InventoryReview = () => {
     (item) => item.type === "part" && partNumberReasons.has(item.id),
   );
 
+  // เฉพาะหมวดที่อะไหล่ผูกกับรุ่นรถ ยาง น้ำมัน แบตเตอรี่ ฯลฯ ไม่มีรหัสจากผู้ผลิตรถอยู่แล้ว
+  const noOemItems = (inventory || []).filter(
+    (item) =>
+      item.type === "part" &&
+      VEHICLE_COMPATIBLE_CATEGORIES.includes(item.category?.name) &&
+      !item.oemNumbers?.length,
+  );
+
   const brokenImageItems = (inventory || []).filter((item) =>
     brokenImageKeys?.has(keyOf(item)),
   );
@@ -173,6 +190,7 @@ const InventoryReview = () => {
     vehicles: vehicleItems,
     names: nameItems,
     "part-numbers": partNumberItems,
+    oem: noOemItems,
     images: brokenImageItems,
   };
   const items = lists[tab];
