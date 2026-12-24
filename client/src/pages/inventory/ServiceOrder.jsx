@@ -4,8 +4,11 @@ import { ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
 import PageSpinner from "@/components/ui/PageSpinner";
 import { listInventory } from "@/api/inventory";
 import { updateServiceOrder } from "@/api/service";
-import { isNoCategoryItem, sortServices } from "@/constants/services";
-import { collapseServiceFamilies, isFamilyCard } from "@/utils/serviceFamilies";
+import {
+  isFamilyCard,
+  serviceOrderIds,
+  serviceOrderRows,
+} from "@/utils/serviceFamilies";
 import { SERVICE_CATEGORY } from "@/constants/categories";
 import { toastError } from "@/utils/handleError";
 import { withViewTransition } from "@/utils/viewTransition";
@@ -17,22 +20,23 @@ const ServiceOrder = () => {
   useEffect(() => {
     listInventory(SERVICE_CATEGORY, null)
       .then((res) =>
-        // อะไหล่อื่นๆ ส่วนลด เทิร์นยางเก่า อยู่กลุ่มไม่มีหมวดหมู่ ไม่ได้อยู่ในรายการบริการ
-        // บริการหลายแบบเรียงเฉพาะการ์ดหลัก แบบในกลุ่มย้ายตามไปด้วยกัน (ลำดับในกลุ่มดูที่หน้าต่างของกลุ่ม)
-        setServices(
-          collapseServiceFamilies(
-            sortServices(
-              (res.data || []).filter(
-                (item) => item.type === "service" && !isNoCategoryItem(item),
-              ),
-            ),
-          ),
-        ),
+        // บริการหลายแบบเรียงเป็นการ์ดหลักใบเดียว แบบในกลุ่มย้ายตามไปด้วยกัน (ลำดับในกลุ่มเรียงที่หน้าต่างของกลุ่ม)
+        setServices(serviceOrderRows(res.data || [])),
       )
       .catch(toastError);
   }, []);
 
-  const move = async (index, direction) => {
+  const save = async (reordered) => {
+    // อัปเดตหน้าจอทันทีไม่ต้องรอเซิร์ฟเวอร์ ไม่งั้นกดเลื่อนรัวๆ จะกระตุก
+    withViewTransition(() => setServices(reordered));
+    try {
+      await updateServiceOrder(serviceOrderIds(reordered));
+    } catch (error) {
+      toastError(error);
+    }
+  };
+
+  const move = (index, direction) => {
     const target = index + direction;
     if (target < 0 || target >= services.length) return;
 
@@ -41,17 +45,7 @@ const ServiceOrder = () => {
       reordered[target],
       reordered[index],
     ];
-    // อัปเดตหน้าจอทันทีไม่ต้องรอเซิร์ฟเวอร์ ไม่งั้นกดเลื่อนรัวๆ จะกระตุก
-    withViewTransition(() => setServices(reordered));
-    try {
-      await updateServiceOrder(
-        reordered.flatMap((row) =>
-          isFamilyCard(row) ? row.members.map((item) => item.id) : [row.id],
-        ),
-      );
-    } catch (error) {
-      toastError(error);
-    }
+    save(reordered);
   };
 
   const moveButtonClass =
@@ -100,46 +94,49 @@ const ServiceOrder = () => {
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {services.map((service, index) => (
-                    <div
-                      key={service.id}
-                      style={{
-                        viewTransitionName: isFamilyCard(service)
-                          ? `service-family-${service.members[0].id}`
-                          : `service-${service.id}`,
-                      }}
-                      className="flex items-center justify-between gap-3 rounded-md bg-gray-50 p-2"
-                    >
-                      <p className="text-normal min-w-0 truncate pl-1 text-lg font-medium md:text-xl">
-                        {service.name}
-                        {isFamilyCard(service) && (
-                          <span className="text-subtle-light ml-1.5 text-base md:text-lg">
-                            ({service.members.length} รายการ)
-                          </span>
-                        )}
-                      </p>
-                      <div className="flex shrink-0 gap-1">
-                        <button
-                          type="button"
-                          onClick={() => move(index, -1)}
-                          disabled={index === 0}
-                          aria-label={`เลื่อน ${service.name} ขึ้น`}
-                          className={moveButtonClass}
-                        >
-                          <ChevronUp className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => move(index, 1)}
-                          disabled={index === services.length - 1}
-                          aria-label={`เลื่อน ${service.name} ลง`}
-                          className={moveButtonClass}
-                        >
-                          <ChevronDown className="h-4 w-4" />
-                        </button>
+                  {services.map((service, index) => {
+                    const isFamily = isFamilyCard(service);
+                    return (
+                      <div
+                        key={service.id}
+                        style={{
+                          viewTransitionName: isFamily
+                            ? `service-family-${service.members[0].id}`
+                            : `service-${service.id}`,
+                        }}
+                        className="flex items-center justify-between gap-3 rounded-md bg-gray-50 p-2"
+                      >
+                        <p className="text-normal min-w-0 truncate pl-1 text-lg font-medium md:text-xl">
+                          {service.name}
+                          {isFamily && (
+                            <span className="text-subtle-light ml-1.5 text-base md:text-lg">
+                              ({service.members.length} รายการ)
+                            </span>
+                          )}
+                        </p>
+                        <div className="flex shrink-0 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => move(index, -1)}
+                            disabled={index === 0}
+                            aria-label={`เลื่อน ${service.name} ขึ้น`}
+                            className={moveButtonClass}
+                          >
+                            <ChevronUp className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => move(index, 1)}
+                            disabled={index === services.length - 1}
+                            aria-label={`เลื่อน ${service.name} ลง`}
+                            className={moveButtonClass}
+                          >
+                            <ChevronDown className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

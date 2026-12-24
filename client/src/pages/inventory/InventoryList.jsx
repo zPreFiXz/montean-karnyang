@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { ArrowUpDown, ClipboardCheck } from "lucide-react";
 import { getInventory } from "@/api/inventory";
 import InventoryBrowser from "@/components/inventory/InventoryBrowser";
@@ -21,7 +21,6 @@ const InventoryList = () => {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
-  const navigate = useNavigate();
   // การ์ดหลักของบริการหลายแบบที่กดไว้ เปิดรายการแบบในกลุ่ม
   const [familyCard, setFamilyCard] = useState(null);
 
@@ -231,12 +230,9 @@ const InventoryList = () => {
           setSelectedItem(item);
           setIsItemDetailOpen(true);
         }}
-        onAddNew={() => {
-          const family = familyCard?.family;
-          setFamilyCard(null);
-          navigate(
-            `/inventory/new?category=${encodeURIComponent(SERVICE_CATEGORY)}&group=${encodeURIComponent(family)}`,
-          );
+        onReordered={(members) => {
+          setFamilyCard((card) => card && { ...card, members });
+          setReloadToken((n) => n + 1);
         }}
       />
     </div>

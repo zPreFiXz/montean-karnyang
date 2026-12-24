@@ -1,5 +1,6 @@
 import {
   isDefaultLaborItem,
+  isNoCategoryItem,
   serviceFamilyOf,
   sortServices,
 } from "@/constants/services";
@@ -65,3 +66,23 @@ export const collapseServiceFamilies = (items) => {
   }
   return result;
 };
+
+// ตัวพื้นฐานถูกดึงขึ้นบนสุดเสมอ (sortFamilyMembers) จึงเรียงได้เฉพาะตัวที่เหลือ
+export const firstMovableIndex = (family, members) =>
+  members[0]?.name === family ? 1 : 0;
+
+// แถวของหน้าเรียงลำดับบริการ อะไหล่อื่นๆ ส่วนลด เทิร์นยางเก่า (ไม่มีหมวดหมู่) ไม่ได้อยู่ในนี้
+export const serviceOrderRows = (items) =>
+  collapseServiceFamilies(
+    sortServices(
+      items.filter(
+        (item) => item.type === "service" && !isNoCategoryItem(item),
+      ),
+    ),
+  );
+
+// เซิร์ฟเวอร์ตั้ง sortOrder ตามตำแหน่งในรายการที่ส่ง ต้องส่งครบทั้งหมวด ไม่งั้นกลุ่มอื่นลำดับเพี้ยน
+export const serviceOrderIds = (rows) =>
+  rows.flatMap((row) =>
+    isFamilyCard(row) ? row.members.map((item) => item.id) : [row.id],
+  );

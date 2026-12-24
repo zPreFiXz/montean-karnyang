@@ -46,6 +46,8 @@ const InventoryCard = ({
   hideImage = false,
   // บรรทัดรองแทนจำนวนสต็อก (หน้ารายการที่ต้องตรวจสอบ บอกรุ่นรถที่เคยใช้)
   subtitle = null,
+  // แทนที่ราคา/ลูกศรทางขวา (โหมดเรียงลำดับใส่ปุ่มขึ้นลง)
+  action = null,
 }) => {
   const isTire = isTireCategoryName(category);
   // ชุดน้ำมันไม่มีขั้นต่ำของตัวเอง แต่เหลือ 0 ชุดก็ต้องเตือน
@@ -176,7 +178,9 @@ const InventoryCard = ({
           </div>
         </div>
 
-        {variants || chevron ? (
+        {action ? (
+          action
+        ) : variants || chevron ? (
           // วงกลมเทาแบบลูกศรใน CarCard
           <div className="text-subtle-light flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100">
             <ChevronRight />

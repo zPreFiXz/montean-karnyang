@@ -8,8 +8,8 @@ export const withViewTransition = (update) => {
 
   if (!document.startViewTransition || prefersReducedMotion) {
     update();
-    return;
+    return null;
   }
 
-  document.startViewTransition(() => flushSync(update));
+  return document.startViewTransition(() => flushSync(update));
 };
