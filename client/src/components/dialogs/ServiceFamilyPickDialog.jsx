@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpDown, ChevronDown, ChevronUp } from "lucide-react";
 import DialogTitleBar from "@/components/dialogs/DialogTitleBar";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -9,7 +9,6 @@ import { listInventory } from "@/api/inventory";
 import { updateServiceOrder } from "@/api/service";
 import { onKeyActivate } from "@/utils/a11y";
 import { toastError } from "@/utils/handleError";
-import { withViewTransition } from "@/utils/viewTransition";
 import {
   firstMovableIndex,
   isFamilyCard,
@@ -33,8 +32,38 @@ const ServiceFamilyPickDialog = ({ group, onClose, onPick, onReordered }) => {
   const rowsRef = useRef(null);
   // บันทึกทีละครั้งตามลำดับที่กด กดรัวๆ ลำดับสุดท้ายจะไม่ถูกคำขอที่ช้ากว่าทับ
   const saveQueueRef = useRef(Promise.resolve());
-  // ระหว่างแอนิเมชันเลื่อน เบราว์เซอร์ส่งการกดไปที่ทั้งหน้า หน้าต่างจะนึกว่ากดข้างนอกแล้วปิด
-  const transitionRef = useRef(null);
+  // ไม่ใช้ view transition เพราะถ่ายภาพทั้งจอ แถบเมนูล่างเด้งขึ้นเหนือฉากมืดของหน้าต่าง และกดระหว่างเลื่อนไม่ติด
+  const cardRefs = useRef(new Map());
+  const prevTopsRef = useRef(null);
+  const movedIdRef = useRef(null);
+
+  // ขยับการ์ดจากตำแหน่งเดิมไปที่ใหม่ (FLIP) เฉพาะการ์ดที่ย้ายจริง ส่วนอื่นของจอไม่ถูกแตะ
+  useLayoutEffect(() => {
+    const prevTops = prevTopsRef.current;
+    prevTopsRef.current = null;
+    if (
+      !prevTops ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    cardRefs.current.forEach((el, id) => {
+      const dy = prevTops.get(id) - el.getBoundingClientRect().top;
+      if (!dy) return;
+      // การ์ดที่กดลอยอยู่บนการ์ดที่สลับลงไป
+      const isMoved = id === movedIdRef.current;
+      el.animate(
+        [
+          {
+            transform: `translateY(${dy}px)`,
+            position: "relative",
+            zIndex: isMoved ? 1 : 0,
+          },
+          { transform: "none", position: "relative", zIndex: isMoved ? 1 : 0 },
+        ],
+        { duration: 250, easing: "ease" },
+      );
+    });
+  }, [order]);
 
   const isReordering = !!order;
   const members = order || group?.members || [];
@@ -100,15 +129,16 @@ const ServiceFamilyPickDialog = ({ group, onClose, onPick, onReordered }) => {
       nextMembers[index],
     ];
     isChangedRef.current = true;
+    // จำตำแหน่งที่เห็นอยู่ (รวมที่กำลังเลื่อนค้างจากการกดรัว) ไว้เป็นจุดเริ่มแอนิเมชัน
+    prevTopsRef.current = new Map(
+      [...cardRefs.current].map(([id, el]) => [
+        id,
+        el.getBoundingClientRect().top,
+      ]),
+    );
+    movedIdRef.current = order[index].id;
     // อัปเดตหน้าจอทันทีไม่ต้องรอเซิร์ฟเวอร์ ไม่งั้นกดเลื่อนรัวๆ จะกระตุก
-    const transition = withViewTransition(() => setOrder(nextMembers));
-    if (transition) {
-      transitionRef.current = transition;
-      const clear = () => {
-        if (transitionRef.current === transition) transitionRef.current = null;
-      };
-      transition.finished.then(clear, clear);
-    }
+    setOrder(nextMembers);
     saveOrder(nextMembers);
   };
 
@@ -149,9 +179,6 @@ const ServiceFamilyPickDialog = ({ group, onClose, onPick, onReordered }) => {
         onOpenAutoFocus={(e) => e.preventDefault()}
         // ออกจากโหมดเรียงหลังหน้าต่างปิดสนิท ไม่งั้นเห็นเนื้อหาสลับระหว่างกำลังปิด
         onCloseAutoFocus={resetReorder}
-        onPointerDownOutside={(e) =>
-          transitionRef.current && e.preventDefault()
-        }
       >
         <DialogTitleBar
           title={
@@ -213,7 +240,10 @@ const ServiceFamilyPickDialog = ({ group, onClose, onPick, onReordered }) => {
             return isReordering ? (
               <div
                 key={item.id}
-                style={{ viewTransitionName: `family-order-${item.id}` }}
+                ref={(el) => {
+                  if (el) cardRefs.current.set(item.id, el);
+                  else cardRefs.current.delete(item.id);
+                }}
                 className="rounded-lg"
               >
                 {card}

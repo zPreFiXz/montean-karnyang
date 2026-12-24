@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { ArrowUpDown, ClipboardCheck } from "lucide-react";
-import { getInventory } from "@/api/inventory";
+import { getInventory, listInventory } from "@/api/inventory";
 import InventoryBrowser from "@/components/inventory/InventoryBrowser";
 import RepairItemDetailDialog from "@/components/dialogs/RepairItemDetailDialog";
 import ServiceFamilyPickDialog from "@/components/dialogs/ServiceFamilyPickDialog";
-import { serviceFamilyOf } from "@/constants/services";
-import { isFamilyCard } from "@/utils/serviceFamilies";
+import { serviceFamilyOf, sortServices } from "@/constants/services";
+import { collapseServiceFamilies, isFamilyCard } from "@/utils/serviceFamilies";
 import { BoxSearch } from "@/components/icons/Icons";
 import { SERVICE_CATEGORY } from "@/constants/categories";
 import {
@@ -27,8 +27,12 @@ const InventoryList = () => {
   const [selectedItem, setSelectedItem] = useState(
     location.state?.openItem ?? null,
   );
+  // กลับมาจากหน้าแก้ไขบริการในกลุ่ม รอหน้าต่างของกลุ่มเปิดก่อน รายละเอียดจะได้ซ้อนอยู่ข้างบน
+  const pendingDetailRef = useRef(
+    !!location.state?.openItem && !!searchParams.get("group"),
+  );
   const [isItemDetailOpen, setIsItemDetailOpen] = useState(
-    !!location.state?.openItem,
+    !!location.state?.openItem && !pendingDetailRef.current,
   );
   // เพิ่งเพิ่มชิ้นนี้ ปิดไดอะล็อกแล้วเลื่อนไปให้เห็นในรายการพร้อมไฮไลต์สั้นๆ
   const highlightKeyRef = useRef(
@@ -75,6 +79,10 @@ const InventoryList = () => {
         const res = await getInventory(id, type);
         if (cancelled || !res.data) return;
         setSelectedItem(res.data);
+        if (searchParams.get("group") && !familyCard) {
+          pendingDetailRef.current = true;
+          return;
+        }
         setIsItemDetailOpen(true);
       } catch {
         // ของถูกลบไปแล้วหรือลิงก์เพี้ยน ก็แค่ไม่เปิดไดอะล็อก
@@ -86,6 +94,49 @@ const InventoryList = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openItemParam]);
+
+  // กลุ่มที่เปิดอยู่จำไว้ใน URL (group=ปะยาง) กดแก้ไขบริการในกลุ่มแล้วย้อนกลับมา หน้าต่างของกลุ่มยังค้างอยู่ใต้รายละเอียด
+  const familyParam = searchParams.get("group");
+  const setFamilyParam = (family) => {
+    const next = new URLSearchParams(window.location.search);
+    if (family) next.set("group", family);
+    else next.delete("group");
+    setSearchParams(next, { replace: true });
+  };
+
+  // โหลดกลุ่มใหม่ตอนเปิดจาก URL และหลังแก้/ลบบริการ รายการในหน้าต่างจะได้ไม่ค้างของเก่า
+  const familyTokenRef = useRef(0);
+  useEffect(() => {
+    if (!familyParam) return;
+    if (
+      familyCard?.family === familyParam &&
+      familyTokenRef.current === reloadToken
+    )
+      return;
+    familyTokenRef.current = reloadToken;
+    let cancelled = false;
+    listInventory(SERVICE_CATEGORY, null)
+      .then((res) => {
+        if (cancelled) return;
+        const card = collapseServiceFamilies(
+          sortServices(
+            (res.data || []).filter((item) => item.type === "service"),
+          ),
+        ).find((row) => isFamilyCard(row) && row.family === familyParam);
+        // ลบจนเหลือรายการเดียวก็ไม่เป็นกลุ่มแล้ว ปิดหน้าต่างไป
+        setFamilyCard(card || null);
+        if (!card) setFamilyParam(null);
+        if (pendingDetailRef.current) {
+          pendingDetailRef.current = false;
+          setTimeout(() => setIsItemDetailOpen(true));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [familyParam, reloadToken]);
 
   // ปิดไดอะล็อกแล้วชี้ว่าเพิ่งดูการ์ดใบไหน (เพิ่งเพิ่มก็เลื่อนไปให้เห็นด้วย) แบบในกลุ่มไม่มีการ์ดของตัวเอง ใช้การ์ดหลักของกลุ่มแทน
   const highlightCard = (key, familyKey) => {
@@ -125,7 +176,11 @@ const InventoryList = () => {
   // ไม่ลบออกจาก URL รีเฟรชหรือย้อนกลับมาจะเด้งขึ้นมาเอง
   const handleItemDetailOpenChange = (open) => {
     setIsItemDetailOpen(open);
-    if (!open) {
+    // ปิดกลับมาที่หน้าต่างของกลุ่ม ไม่ต้องเลื่อนหน้าข้างหลังไปไฮไลต์
+    if (!open && familyCard) {
+      highlightKeyRef.current = null;
+      familyKeyRef.current = null;
+    } else if (!open) {
       highlightCard(
         highlightKeyRef.current ??
           (selectedItem && `${selectedItem.type}-${selectedItem.id}`),
@@ -179,6 +234,7 @@ const InventoryList = () => {
             onItemClick={(item) => {
               if (isFamilyCard(item)) {
                 setFamilyCard(item);
+                setFamilyParam(item.family);
                 return;
               }
               setSelectedItem(item);
@@ -212,21 +268,15 @@ const InventoryList = () => {
         </div>
       </div>
 
-      <RepairItemDetailDialog
-        item={selectedItem}
-        open={isItemDetailOpen}
-        onOpenChange={handleItemDetailOpenChange}
-        onStockUpdate={() => setReloadToken((n) => n + 1)}
-      />
-
       <ServiceFamilyPickDialog
         group={familyCard}
         onClose={() => {
           highlightCard(null, familyKeyOf(familyCard?.family));
           setFamilyCard(null);
+          setFamilyParam(null);
         }}
+        // รายละเอียดเปิดทับ ปิดแล้วกลับมาที่หน้าต่างของกลุ่ม
         onPick={(item) => {
-          setFamilyCard(null);
           setSelectedItem(item);
           setIsItemDetailOpen(true);
         }}
@@ -234,6 +284,13 @@ const InventoryList = () => {
           setFamilyCard((card) => card && { ...card, members });
           setReloadToken((n) => n + 1);
         }}
+      />
+
+      <RepairItemDetailDialog
+        item={selectedItem}
+        open={isItemDetailOpen}
+        onOpenChange={handleItemDetailOpenChange}
+        onStockUpdate={() => setReloadToken((n) => n + 1)}
       />
     </div>
   );
