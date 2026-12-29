@@ -1,4 +1,10 @@
-import { CarFront, ShieldUser, Users, CalendarCheck } from "lucide-react";
+import {
+  CarFront,
+  ShieldUser,
+  Users,
+  CalendarCheck,
+  ReceiptText,
+} from "lucide-react";
 import {
   BoxSearch,
   CarRepair,
@@ -79,6 +85,13 @@ export const ADMIN_LINKS = [
     icon: CalendarCheck,
     iconClass: "text-status-progress",
     tileClass: "bg-status-progress",
+  },
+  {
+    href: "/admin/reports/vat",
+    label: "ภาษีมูลค่าเพิ่ม",
+    icon: ReceiptText,
+    iconClass: "text-status-credit",
+    tileClass: "bg-status-credit",
   },
   {
     href: "/admin/users",

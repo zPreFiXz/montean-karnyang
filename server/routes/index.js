@@ -12,11 +12,13 @@ const routes = [
   "employee",
   "inventory",
   "part",
+  "purchaseTax",
   "repair",
   "report",
   "service",
   "suspensionTypeOrder",
   "user",
+  "vat",
   "vehicleModel",
   "vehicle",
 ];

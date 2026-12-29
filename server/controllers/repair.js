@@ -35,6 +35,18 @@ const {
   deductStockForRepair,
   createRepairItemsAndDecrementStock,
 } = require("../utils/repairStock");
+const {
+  TAX_STATUSES,
+  activeTaxInvoice,
+  latestTaxInvoice,
+  taxInvoiceView,
+  syncTaxInvoice,
+  cancelActiveTaxInvoice,
+  ensureTaxInvoice,
+  issueTaxInvoiceOnPaid,
+  taxInvoiceForView,
+} = require("../utils/taxInvoice");
+const { getVatSetting, vatAppliesTo } = require("../utils/vat");
 
 // บิลที่ยังไม่ปิด ใช้ในหน้าหลัก สถานะการซ่อม และหน้าเครดิต
 const OPEN_STATUSES = ["ESTIMATE", "IN_PROGRESS", "COMPLETED", "CREDIT"];
@@ -79,6 +91,8 @@ exports.listRepairs = async (req, res) => {
           part: { select: { category: { select: { name: true } } } },
         },
       },
+      // ลูกค้าถือใบกำกับภาษีเลข IV มาถาม ค้นจากเลขนั้นได้ รวมใบที่ยกเลิกไปแล้ว
+      taxInvoices: { select: { number: true } },
       vehicle: {
         include: {
           licensePlate: {
@@ -105,7 +119,12 @@ exports.listRepairs = async (req, res) => {
 };
 
 // เลขเอกสารของเดือนหนึ่งเรียงครบตั้งแต่ 0001 ถึงเลขล่าสุดที่ออก เลขที่ไม่มีเอกสารคือบิลที่ถูกลบไปแล้ว
-const DOC_NO_FIELDS = { RE: "receiptNo", DO: "deliveryNo", QT: "quotationNo" };
+const DOC_NO_FIELDS = {
+  RE: "receiptNo",
+  JO: "jobNo",
+  DO: "deliveryNo",
+  QT: "quotationNo",
+};
 const DOC_NO_PREFIXES = [...Object.keys(DOC_NO_FIELDS), "BL"];
 
 exports.listDocumentNumbers = async (req, res) => {
@@ -258,6 +277,10 @@ exports.getRepair = async (req, res) => {
       item.part ? { ...item, part: withOilKitStock(item.part) } : item,
     ),
     docNosSkippedOnDelete: await docNosSkippedOnDelete(prisma, repair),
+    taxInvoice: await taxInvoiceForView(prisma, repair),
+    // บิลที่ออกใบกำกับภาษีแล้วลบไม่ได้ ต้องยกเลิกแทน
+    hasTaxInvoice:
+      (await prisma.taxInvoice.count({ where: { repairId: repair.id } })) > 0,
     // ส่งไปพร้อมหน้าแก้บิล แถวสิทธิ์ตั้งศูนย์จะขึ้นได้ตั้งแต่เฟรมแรก ไม่ต้องรอค้นทะเบียน
     pendingAlignments: await pendingAlignmentsFor(
       prisma,
@@ -272,6 +295,7 @@ exports.createRepair = async (req, res) => {
     name,
     address,
     taxId,
+    branchCode,
     phoneNumber,
     brand,
     model,
@@ -314,6 +338,7 @@ exports.createRepair = async (req, res) => {
       name,
       address,
       taxId,
+      branchCode,
       phoneNumber,
     });
     organizationType = customer?.organizationType ?? null;
@@ -355,6 +380,7 @@ exports.createRepair = async (req, res) => {
     }
 
     await assignRepairDocumentNo(tx, repair.id);
+    await issueTaxInvoiceOnPaid(tx, repair.id);
   });
 
   res.json({ message: "สร้างงานซ่อมเรียบร้อยแล้ว", organizationType });
@@ -366,6 +392,7 @@ exports.updateRepair = async (req, res) => {
     name,
     address,
     taxId,
+    branchCode,
     phoneNumber,
     brand,
     model,
@@ -399,6 +426,7 @@ exports.updateRepair = async (req, res) => {
             phoneNumber: true,
             address: true,
             taxId: true,
+            branchCode: true,
           },
         },
       },
@@ -432,7 +460,7 @@ exports.updateRepair = async (req, res) => {
 
     const customer = await resolveCustomer(
       tx,
-      { name, address, taxId, phoneNumber },
+      { name, address, taxId, branchCode, phoneNumber },
       currentRepair.customer,
     );
 
@@ -509,6 +537,10 @@ exports.updateRepair = async (req, res) => {
       await removeOrphanCustomer(tx, currentRepair.customer.id);
     }
     await assignRepairDocumentNo(tx, Number(id));
+    await syncTaxInvoice(tx, Number(id));
+    if (currentRepair.status !== "PAID") {
+      await issueTaxInvoiceOnPaid(tx, Number(id));
+    }
   });
 
   res.json({ message: "แก้ไขงานซ่อมเรียบร้อยแล้ว" });
@@ -553,6 +585,7 @@ exports.cancelRepair = async (req, res) => {
           : {}),
       },
     });
+    await cancelActiveTaxInvoice(tx, Number(id), "ยกเลิกบิล");
   });
 
   res.json({ message: "ยกเลิกบิลเรียบร้อยแล้ว" });
@@ -575,6 +608,13 @@ exports.deleteRepair = async (req, res) => {
     createError(
       400,
       "ลบไม่ได้ เพราะไม่ใช่บิลล่าสุด เลขที่บิลจะขาดช่วง ให้ยกเลิกบิลแทน",
+    );
+  }
+  // เลขใบกำกับภาษีต้องอยู่ในรายงานภาษีขายครบทุกใบ รวมใบที่ยกเลิก
+  if (await prisma.taxInvoice.count({ where: { repairId: repair.id } })) {
+    createError(
+      400,
+      "ลบไม่ได้ เพราะบิลนี้ออกใบกำกับภาษีแล้ว กรุณายกเลิกบิลแทน",
     );
   }
   // ลบแล้วเงินมัดจำจะหายจากรายงานยอดขายของวันที่รับ
@@ -767,8 +807,15 @@ exports.updateRepairStatus = async (req, res) => {
       data,
     });
 
-    if (toEstimate) await releaseReceiptNo(tx, Number(id));
+    // กลับเป็นใบเสนอราคา = ยังไม่ได้ขาย ใบกำกับภาษีที่ออกไปแล้วใช้ไม่ได้
+    if (toEstimate) {
+      await cancelActiveTaxInvoice(tx, Number(id), "เปลี่ยนเป็นใบเสนอราคา");
+      await releaseReceiptNo(tx, Number(id));
+    }
     await assignRepairDocumentNo(tx, Number(id));
+    if (status === "PAID" && repair.status !== "PAID") {
+      await issueTaxInvoiceOnPaid(tx, Number(id));
+    }
   });
 
   res.json({
@@ -812,7 +859,10 @@ exports.setRepairDeposit = async (req, res) => {
         paymentDueDate: null,
       };
 
-  await prisma.repair.update({ where: { id: Number(id) }, data });
+  await prisma.$transaction(async (tx) => {
+    await tx.repair.update({ where: { id: Number(id) }, data });
+    await syncTaxInvoice(tx, Number(id));
+  });
 
   res.json({
     message: amount ? "บันทึกมัดจำเรียบร้อยแล้ว" : "ลบมัดจำเรียบร้อยแล้ว",
@@ -907,14 +957,26 @@ const buildRepairDocument = async (id, body, { forImage = false } = {}) => {
     }
   }
 
-  // ค่าเริ่มต้นเท่ากับสวิตช์ในหน้าตัวอย่าง
-  const showCustomer = body?.showCustomer === true;
-  const showBrand = body?.showBrand === true;
   const isJobSheet = body?.docType === "job";
+  const isReceipt = !body?.docType || body.docType === "receipt";
+  const taxInvoice = isReceipt
+    ? await taxInvoiceForPrint(
+        repair,
+        // ไม่ได้เลือกมา = ชนิดเดิมของใบ
+        ["FULL", "ABBREVIATED"].includes(body?.taxKind)
+          ? body.taxKind
+          : undefined,
+      )
+    : null;
+
+  // ค่าเริ่มต้นเท่ากับสวิตช์ในหน้าตัวอย่าง ใบกำกับภาษีต้องมีชื่อที่อยู่ผู้ซื้อเสมอ
+  const showCustomer =
+    body?.showCustomer === true || taxInvoice?.kind === "FULL";
+  const showBrand = body?.showBrand === true;
 
   const html = isJobSheet
     ? buildJobSheetHtml(repair)
-    : buildReceiptHtml(repair, {
+    : buildReceiptHtml(taxInvoice ? { ...repair, taxInvoice } : repair, {
         showCustomer,
         showBrand,
         asDelivery: body?.docType === "delivery",
@@ -923,31 +985,65 @@ const buildRepairDocument = async (id, body, { forImage = false } = {}) => {
         copyChoice: body?.copyChoice || (forImage ? "original" : "both"),
       });
 
-  return { repair, html, isJobSheet };
+  return { repair, html, isJobSheet, taxInvoice };
 };
 
+// ใบกำกับภาษีที่จะพิมพ์ ออกเลขตอนพิมพ์ครั้งแรก (หรือตอนรับเงินถ้ายังไม่เคยพิมพ์) null = ใบเสร็จแบบเดิม
+const taxInvoiceForPrint = async (repair, preferredKind) => {
+  if (repair.status === "CANCELLED") {
+    const latest = await latestTaxInvoice(prisma, repair.id);
+    // ตรงกับ taxInvoiceForView ใบที่ยกเลิกมีคำว่ายกเลิกทับอยู่แล้ว
+    return latest ? taxInvoiceView(latest, { isCopy: false }) : null;
+  }
+  if (!TAX_STATUSES.includes(repair.status)) return null;
+
+  const setting = await getVatSetting(prisma);
+  const active = await activeTaxInvoice(prisma, repair.id);
+  if (!active && !vatAppliesTo(setting, repair)) return null;
+
+  const invoice = await prisma.$transaction((tx) =>
+    ensureTaxInvoice(tx, repair, setting, new Date(), preferredKind),
+  );
+  return { ...taxInvoiceView(invoice), id: invoice.id };
+};
+
+// นับหลังพิมพ์หรือได้รูปแล้ว พิมพ์ไม่ออกครั้งแรก ครั้งถัดไปยังเป็นต้นฉบับ
+const countTaxInvoicePrint = (taxInvoice) =>
+  taxInvoice
+    ? prisma.taxInvoice.update({
+        where: { id: taxInvoice.id },
+        data: { printCount: { increment: 1 } },
+      })
+    : null;
+
 exports.printRepairReceipt = async (req, res) => {
-  const { repair, html, isJobSheet } = await buildRepairDocument(
+  const { repair, html, isJobSheet, taxInvoice } = await buildRepairDocument(
     req.params.id,
     req.body,
   );
 
   await printReceipt(html, repair.id);
+  await countTaxInvoicePrint(taxInvoice);
 
   res.json({
     message: isJobSheet
       ? "สั่งพิมพ์ใบสั่งซ่อมแล้ว"
       : req.body?.docType === "delivery"
         ? "สั่งพิมพ์ใบส่งของแล้ว"
-        : "สั่งพิมพ์ใบเสร็จแล้ว",
+        : taxInvoice
+          ? "สั่งพิมพ์ใบกำกับภาษีแล้ว"
+          : "สั่งพิมพ์ใบเสร็จแล้ว",
   });
 };
 
 exports.renderRepairImages = async (req, res) => {
-  const { html } = await buildRepairDocument(req.params.id, req.body, {
-    forImage: true,
-  });
+  const { html, taxInvoice } = await buildRepairDocument(
+    req.params.id,
+    req.body,
+    { forImage: true },
+  );
   const images = await htmlToImages(html);
+  await countTaxInvoicePrint(taxInvoice);
   res.json({ images });
 };
 

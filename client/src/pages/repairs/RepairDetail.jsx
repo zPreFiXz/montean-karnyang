@@ -101,6 +101,8 @@ const RepairDetail = () => {
 
   const handleSaveDeposit = async ({ amount, method }) => {
     await setRepairDeposit(repair.id, { amount, method });
+    // ยอดบนใบกำกับภาษีแก้ตามมัดจำ หน้าตัวอย่างพิมพ์ต้องได้ข้อมูลใหม่
+    refreshTaxInvoice();
     setRepair((prev) => ({
       ...prev,
       depositAmount: amount || null,
@@ -157,6 +159,24 @@ const RepairDetail = () => {
 
   const [isStatusEditOpen, setIsStatusEditOpen] = useState(false);
   const { user } = useAuthStore();
+
+  // หลังพิมพ์ใบกำกับภาษี เลขที่ออกแล้วกับคำว่าสำเนาต้องตามมา ไม่ต้องหมุนทั้งหน้า
+  const refreshTaxInvoice = async () => {
+    try {
+      const res = await getRepair(id);
+      setRepair((prev) =>
+        prev
+          ? {
+              ...prev,
+              taxInvoice: res.data.taxInvoice,
+              hasTaxInvoice: res.data.hasTaxInvoice,
+            }
+          : prev,
+      );
+    } catch {
+      // ไม่ได้ก็ไม่เป็นไร เปิดหน้านี้ใหม่ก็ได้ข้อมูลล่าสุด
+    }
+  };
 
   const fetchRepairDetail = async () => {
     setIsLoading(true);
@@ -407,10 +427,13 @@ const RepairDetail = () => {
   const statusInfo =
     getStatusInfo(repair?.status, repair?.type) ?? DEFAULT_STATUS_INFO;
   // บิลที่ยกเลิกยังถือเลขของใบเดิมก่อนยกเลิก
-  const docNo = receiptDocNo(asIssued(repair));
-  const earlierDocNos = [repair?.deliveryNo, repair?.quotationNo].filter(
-    (no) => no && no !== docNo,
-  );
+  // จดภาษีแล้วเลข RE คือเลขใบกำกับภาษี ยังไม่ออกใบหัวบิลเป็นเลข JO ของงานซ่อม
+  const docNo = receiptDocNo(asIssued({ ...repair, taxInvoice: null }));
+  const earlierDocNos = [
+    repair?.jobNo,
+    repair?.deliveryNo,
+    repair?.quotationNo,
+  ].filter((no) => no && no !== docNo);
   const StatusIcon = statusInfo?.icon;
 
   const handleEditRepair = () => {
@@ -460,8 +483,11 @@ const RepairDetail = () => {
   // ลบได้เฉพาะบิลเลขล่าสุด บิลอื่นยกเลิกแทน เลขจะได้ไม่ขาดช่วง
   const isCancelled = repair?.status === "CANCELLED";
   // ลบบิลที่รับมัดจำ เงินจะหายจากรายงานวันที่รับ จึงต้องยกเลิกแทน (ต้องตรงกับ deleteRepair ฝั่งเซิร์ฟเวอร์)
+  // ออกใบกำกับภาษีแล้ว เลขต้องอยู่ในรายงานภาษีขาย (ต้องตรงกับ deleteRepair ฝั่งเซิร์ฟเวอร์)
   const canDelete =
-    !repair?.docNosSkippedOnDelete?.length && !repair?.depositAmount;
+    !repair?.docNosSkippedOnDelete?.length &&
+    !repair?.depositAmount &&
+    !repair?.hasTaxInvoice;
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
   // บิลที่จ่ายแล้วหักมัดจำไปในยอดแล้ว ที่ยังไม่จ่ายต้องเลือกว่าคืนหรือริบ
   const hasOpenDeposit = !!repair?.depositAmount && repair?.status !== "PAID";
@@ -921,6 +947,7 @@ const RepairDetail = () => {
         onDepositNoteSaved={(depositNote) =>
           setRepair((prev) => ({ ...prev, depositNote }))
         }
+        onPrinted={refreshTaxInvoice}
       />
 
       {hasCustomer && (

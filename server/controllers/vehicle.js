@@ -2,7 +2,7 @@ const prisma = require("../config/prisma");
 const createError = require("../utils/createError");
 const { pendingAlignmentsFor } = require("../utils/repairAlignment");
 
-const DOC_NO_FIELDS = ["receiptNo", "deliveryNo", "quotationNo"];
+const DOC_NO_FIELDS = ["receiptNo", "jobNo", "deliveryNo", "quotationNo"];
 const repairMatch = (search) => ({
   OR: [
     { customer: { name: { contains: search } } },
@@ -52,6 +52,7 @@ exports.listVehicles = async (req, res) => {
               where: repairMatch(search),
               select: {
                 receiptNo: true,
+                jobNo: true,
                 deliveryNo: true,
                 quotationNo: true,
                 customer: { select: { name: true } },

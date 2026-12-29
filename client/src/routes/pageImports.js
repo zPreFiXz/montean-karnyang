@@ -31,6 +31,7 @@ export const pageImports = {
   EmployeeList: () => import("@/pages/admin/EmployeeList"),
   SalesReport: () => import("@/pages/reports/SalesReport"),
   TopItemsReport: () => import("@/pages/reports/TopItemsReport"),
+  VatReport: () => import("@/pages/reports/VatReport"),
   AttendanceReport: () => import("@/pages/reports/AttendanceReport"),
   NotFound: () => import("@/pages/NotFound"),
 };

@@ -17,6 +17,7 @@ import {
   canReprintDeliveryNote,
   chequeNoteRow,
   hasShortenableName,
+  isAbbreviatedTaxInvoice,
   jobSheetNo,
   jobSheetPages,
   receiptDocNo,
@@ -24,6 +25,7 @@ import {
   COPY_CHOICES,
   receiptDocTitle,
   receiptPageCount,
+  withChosenTaxKind,
 } from "@/utils/receipt";
 import JobSheetPaper from "@/components/receipt/JobSheetPaper";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -38,6 +40,16 @@ import ToggleSwitch from "@/components/ui/ToggleSwitch";
 import PillButton from "@/components/ui/PillButton";
 import DialogTitleBar from "@/components/dialogs/DialogTitleBar";
 
+// "ต้นฉบับและสำเนา" ยาวกว่าช่องอื่น
+const COPY_OPTIONS = COPY_CHOICES.map((choice) => ({
+  ...choice,
+  wide: choice.id === "both",
+}));
+const TAX_KIND_TABS = [
+  { id: "ABBREVIATED", label: "อย่างย่อ" },
+  { id: "FULL", label: "เต็มรูป" },
+];
+
 const downloadPng = (base64, fileName) => {
   const bytes = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
   const url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
@@ -50,8 +62,9 @@ const downloadPng = (base64, fileName) => {
 };
 
 // แถบเลื่อนแบบเดียวกับแท็บช่วงล่างและแท็บในหน้ารายงาน ให้ต่างจากแถวเลือกเอกสารด้านบน
-// "ต้นฉบับและสำเนา" ยาวกว่าช่องอื่น ช่องจึงกว้างไม่เท่ากัน แถบเลื่อนวัดตำแหน่งจากปุ่มจริง
-const CopyChoicePicker = ({ value, onChange }) => {
+// ระบุ transition เฉพาะที่ขยับ ไม่งั้นตอนซ่อนแถว (invisible) จะค้างอยู่ 300ms
+// ช่องที่ข้อความยาวกว่า (wide) กว้างกว่าช่องอื่น แถบเลื่อนวัดตำแหน่งจากปุ่มจริง
+const SegmentPicker = ({ options, value, onChange, label }) => {
   const buttonRefs = useRef({});
   const [thumb, setThumb] = useState(null);
 
@@ -64,16 +77,17 @@ const CopyChoicePicker = ({ value, onChange }) => {
   return (
     <div
       role="tablist"
+      aria-label={label}
       className="relative flex w-full rounded-lg bg-gray-100 p-1"
     >
       {thumb && (
         <div
           aria-hidden="true"
-          className="bg-gradient-primary absolute top-1 bottom-1 rounded-lg shadow-lg duration-300 ease-out"
+          className="bg-gradient-primary absolute top-1 bottom-1 rounded-lg shadow-lg transition-[left,width] duration-300 ease-out"
           style={thumb}
         />
       )}
-      {COPY_CHOICES.map((choice) => (
+      {options.map((choice) => (
         <button
           key={choice.id}
           ref={(node) => {
@@ -83,8 +97,8 @@ const CopyChoicePicker = ({ value, onChange }) => {
           role="tab"
           aria-selected={value === choice.id}
           onClick={() => onChange(choice.id)}
-          className={`font-athiti relative z-10 flex h-10 min-w-0 cursor-pointer items-center justify-center rounded-lg text-lg font-semibold whitespace-nowrap duration-300 ease-out md:text-xl ${
-            choice.id === "both" ? "flex-[1.6]" : "flex-1"
+          className={`font-athiti relative z-10 flex h-10 min-w-0 cursor-pointer items-center justify-center rounded-lg text-lg font-semibold whitespace-nowrap transition-colors duration-300 ease-out md:text-xl ${
+            choice.wide ? "flex-[1.6]" : "flex-1"
           } ${value === choice.id ? "text-white" : "text-subtle-dark"}`}
         >
           {choice.label}
@@ -100,6 +114,8 @@ const ReceiptPreviewDialog = ({
   open,
   onOpenChange,
   onDepositNoteSaved,
+  // พิมพ์หรือบันทึกรูปใบกำกับภาษีแล้ว หน้าบิลดึงเลขที่ออกกับสถานะสำเนามาใหม่
+  onPrinted,
 }) => {
   const repair = asIssued(rawRepair);
   // วาดขนาดจริงของ A5 แล้วสเกลทั้งแผ่นให้พอดีไดอะล็อก ตัวอย่างจึงตรงกับที่พิมพ์
@@ -108,6 +124,7 @@ const ReceiptPreviewDialog = ({
   const [isPrintingAtShop, setIsPrintingAtShop] = useState(false);
   const [isSavingImage, setIsSavingImage] = useState(false);
   const [showCustomer, setShowCustomer] = useState(false);
+  const [taxKind, setTaxKind] = useState("FULL");
   const [showBrand, setShowBrand] = useState(false);
   const [docType, setDocType] = useState("receipt");
   const [copyChoice, setCopyChoice] = useState("both");
@@ -123,6 +140,8 @@ const ReceiptPreviewDialog = ({
         !!repair?.customer?.organizationType ||
           repair?.customer?.name?.trim() === "นอกสถานที่",
       );
+      // ใบที่ออกแล้วเริ่มที่แบบเดิม ยังไม่ออก = ค่าเริ่มต้นจากเซิร์ฟเวอร์
+      setTaxKind(repair?.taxInvoice?.kind || "FULL");
       setShowBrand(false);
       setDocType("receipt");
       setCopyChoice("both");
@@ -149,7 +168,10 @@ const ReceiptPreviewDialog = ({
   const previewTitle = (docRepair) =>
     docType === "deposit"
       ? depositTermsOf(repair).tabLabel
-      : receiptDocTitle(docRepair);
+      : // ชื่อเต็มยาวเกินหัวหน้าต่างบนมือถือ ใบเต็มรูปหรืออย่างย่อดูได้จากชื่อบนกระดาษ
+        docRepair.taxInvoice
+        ? "ใบกำกับภาษี"
+        : receiptDocTitle(docRepair);
   const docRepair =
     docType === "delivery"
       ? asDeliveryNote(repair)
@@ -159,13 +181,21 @@ const ReceiptPreviewDialog = ({
               ? { ...repair, depositNote: depositNote.trim() || null }
               : repair,
           )
-        : repair;
+        : withChosenTaxKind(repair, taxKind);
   const pageCount =
     docType === "job"
       ? jobSheetPages(repair).pages.length
       : receiptPageCount(docRepair, { showBrand });
 
   const isCreditBill = docRepair.status === "CREDIT";
+  // ใบกำกับภาษีต้องมีชื่อที่อยู่ผู้ซื้อเสมอ (ต้องตรงกับ buildRepairDocument ฝั่งเซิร์ฟเวอร์)
+  // ใบอย่างย่อไม่ต้องมีผู้ซื้อ สวิตช์ข้อมูลลูกค้ายังใช้ได้แบบใบเสร็จเดิม
+  const isTaxInvoice = !!docRepair.taxInvoice;
+  const isFullTaxInvoice = isTaxInvoice && !isAbbreviatedTaxInvoice(docRepair);
+  const needsBuyer = !!docRepair.taxInvoice?.needsBuyer;
+  const showsCustomer = showCustomer || isFullTaxInvoice;
+  const canChooseTaxKind = !!repair.taxInvoice?.canChooseKind;
+  const taxKindBody = canChooseTaxKind ? { taxKind } : {};
   const copyLabels =
     docType === "job" ? [null] : receiptCopyLabels(docRepair, copyChoice);
   const sheets = copyLabels.flatMap((copyLabel) =>
@@ -180,6 +210,10 @@ const ReceiptPreviewDialog = ({
     repair.customer?.taxId ||
     repair.customer?.phoneNumber
   );
+  // ชื่อเต็มของใบกำกับภาษียาวเกินปุ่มบนมือถือเมื่อมีปุ่มอื่นข้างๆ
+  const receiptTabLabel = repair.taxInvoice
+    ? "ใบกำกับภาษี"
+    : receiptDocTitle(repair);
   // ใบสั่งซ่อมมีเฉพาะงานที่มีรถและกำลังซ่อม ซ่อมเสร็จหรือยกเลิกแล้วช่างไม่ต้องใช้ใบนี้
   const showJobSheetTab =
     !isSaleRepair(repair) &&
@@ -188,12 +222,15 @@ const ReceiptPreviewDialog = ({
     !repair.isCancelled;
   const baseTabs = showJobSheetTab
     ? [
-        { id: "receipt", label: receiptDocTitle(repair) },
+        { id: "receipt", label: receiptTabLabel },
         { id: "job", label: "ใบสั่งซ่อม" },
       ]
     : canReprintDeliveryNote(repair)
       ? [
-          { id: "receipt", label: "ใบเสร็จรับเงิน" },
+          {
+            id: "receipt",
+            label: repair.taxInvoice ? "ใบกำกับภาษี" : "ใบเสร็จรับเงิน",
+          },
           { id: "delivery", label: "ใบส่งของ" },
         ]
       : [];
@@ -202,7 +239,7 @@ const ReceiptPreviewDialog = ({
     ? [
         ...(baseTabs.length
           ? baseTabs
-          : [{ id: "receipt", label: receiptDocTitle(repair) }]),
+          : [{ id: "receipt", label: receiptTabLabel }]),
         { id: "deposit", label: depositTermsOf(repair).tabLabel },
       ]
     : baseTabs;
@@ -220,16 +257,18 @@ const ReceiptPreviewDialog = ({
       setIsPrintingAtShop(true);
       await withMinDuration(() =>
         printRepairReceipt(repair.id, {
-          showCustomer,
+          showCustomer: showsCustomer,
           showBrand,
           docType,
           copyChoice,
+          ...taxKindBody,
           ...depositNoteBody,
         }),
       );
       if ("depositNote" in depositNoteBody) {
         onDepositNoteSaved?.(depositNoteBody.depositNote || null);
       }
+      if (isTaxInvoice) onPrinted?.();
       onOpenChange(false);
       toast.success(
         docType === "job"
@@ -253,16 +292,18 @@ const ReceiptPreviewDialog = ({
       setIsSavingImage(true);
       const res = await withMinDuration(() =>
         renderRepairImages(repair.id, {
-          showCustomer,
+          showCustomer: showsCustomer,
           showBrand,
           docType,
           copyChoice,
+          ...taxKindBody,
           ...depositNoteBody,
         }),
       );
       if ("depositNote" in depositNoteBody) {
         onDepositNoteSaved?.(depositNoteBody.depositNote || null);
       }
+      if (isTaxInvoice) onPrinted?.();
       const images = res.data?.images || [];
       // ไม่ใช้ภาษาไทยในชื่อไฟล์ เพราะบางระบบอ่านเพี้ยน
       const docNo =
@@ -333,6 +374,22 @@ const ReceiptPreviewDialog = ({
           </div>
         )}
 
+        {/* แท็บอื่นกันที่ไว้ สลับแท็บแล้วกล่องจะได้ไม่เปลี่ยนความสูง */}
+        {canChooseTaxKind && (
+          <div
+            className={`receipt-chrome mx-4 mb-2 ${
+              docType === "receipt" ? "" : "invisible"
+            }`}
+          >
+            <SegmentPicker
+              options={TAX_KIND_TABS}
+              value={taxKind}
+              onChange={setTaxKind}
+              label="ชนิดใบกำกับภาษี"
+            />
+          </div>
+        )}
+
         {/* บิลที่สลับใบเสร็จกับใบส่งของได้ แถบนี้กาง/ยุบตามเอกสารที่เลือก
             receipt-chrome อยู่ชั้นในสุด ตอนยุบยังวัดได้ความสูงจริง ขนาดกระดาษจึงเผื่อที่ไว้ให้ตอนกาง */}
         {(isCreditBill || canReprintDeliveryNote(repair)) && (
@@ -346,7 +403,12 @@ const ReceiptPreviewDialog = ({
           >
             <div className="overflow-hidden">
               <div className="receipt-chrome mx-4 pb-2">
-                <CopyChoicePicker value={copyChoice} onChange={setCopyChoice} />
+                <SegmentPicker
+                  options={COPY_OPTIONS}
+                  value={copyChoice}
+                  onChange={setCopyChoice}
+                  label="ต้นฉบับหรือสำเนา"
+                />
               </div>
             </div>
           </div>
@@ -384,7 +446,7 @@ const ReceiptPreviewDialog = ({
         )}
 
         {/* กันที่ไว้เท่ากันทั้งสองแท็บ สลับแท็บแล้วกล่องจะได้ไม่เปลี่ยนความสูง */}
-        {(hasCustomerInfo || canShortenNames) && (
+        {((hasCustomerInfo && !isFullTaxInvoice) || canShortenNames) && (
           <div
             className={`receipt-chrome mx-4 mb-2 flex flex-wrap justify-center gap-x-5 gap-y-1 ${
               docType === "job" ? "invisible" : ""
@@ -395,7 +457,7 @@ const ReceiptPreviewDialog = ({
                 label: "แสดงข้อมูลลูกค้า",
                 value: showCustomer,
                 onToggle: () => setShowCustomer((value) => !value),
-                visible: hasCustomerInfo,
+                visible: hasCustomerInfo && !isFullTaxInvoice,
               },
               {
                 label: "แสดงชื่ออะไหล่แบบเต็ม",
@@ -448,7 +510,7 @@ const ReceiptPreviewDialog = ({
                   ) : (
                     <ReceiptPaper
                       repair={docRepair}
-                      showCustomer={showCustomer}
+                      showCustomer={showsCustomer}
                       showBrand={showBrand}
                       pageIndex={page}
                       copyLabel={copyLabel}
@@ -461,11 +523,17 @@ const ReceiptPreviewDialog = ({
         </div>
 
         <div className="receipt-chrome flex-shrink-0 px-5 pt-2 pb-4">
+          {needsBuyer && docType === "receipt" && (
+            <p className="text-destructive font-athiti mb-2 text-center text-lg md:text-xl">
+              ใบกำกับภาษีต้องมีชื่อและที่อยู่ลูกค้า
+              กรุณาแก้ไขบิลเพิ่มข้อมูลลูกค้าก่อนพิมพ์
+            </p>
+          )}
           <div className="flex gap-2">
             <button
               type="button"
               onClick={handleSaveImage}
-              disabled={isSavingImage}
+              disabled={isSavingImage || (needsBuyer && docType === "receipt")}
               className="font-athiti bg-surface text-primary border-primary flex h-[41px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[20px] border text-lg font-semibold whitespace-nowrap duration-300 disabled:cursor-not-allowed disabled:opacity-70 md:text-xl"
             >
               {isSavingImage ? (
@@ -484,6 +552,7 @@ const ReceiptPreviewDialog = ({
               }
               isLoading={isPrintingAtShop}
               onClick={handlePrintAtShop}
+              disabled={needsBuyer && docType === "receipt"}
               className="font-athiti bg-gradient-primary mr-0 ml-0 flex-1"
             />
           </div>

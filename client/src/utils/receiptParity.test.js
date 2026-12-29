@@ -18,6 +18,11 @@ import {
   receiptDateOf,
   receiptDocNo,
   receiptDocTitle,
+  asDeliveryNote,
+  rowsLimitOf,
+  shopAddressOf,
+  taxSubtitleOf,
+  customerNameOf,
 } from "@/utils/receipt";
 import { partLine, repairWith, serviceLine } from "@/test/fixtures";
 
@@ -381,5 +386,182 @@ describe("วันที่บนใบเสร็จตรงกันทั�
   ])("%o", (raw, expected) => {
     expect(receiptDateOf(asIssued(raw))).toBe(expected);
     expect(server.receiptDateOf(server.asIssued(raw))).toBe(expected);
+  });
+});
+
+// ใบกำกับภาษี: ชื่อใบ เลขที่ วันที่ แถวภาษี และจำนวนแถวต่อแผ่นที่ลดลง ต้องตรงกันทั้งสองฝั่ง
+describe("ใบกำกับภาษีตรงกันทั้งสองฝั่ง", () => {
+  const issuedAt = "2027-01-15T04:00:00.000Z";
+  const taxBills = [];
+  for (const count of [1, 6, 7, 8, 9, 10, 16]) {
+    for (const meta of [
+      {},
+      { isCopy: true },
+      { replacesNo: "RE-7001-0009" },
+      { isCopy: true, replacesNo: "RE-7001-0009" },
+    ]) {
+      const items = Array.from({ length: count }, (_, i) => {
+        const [name, categoryName, brand] = names[i % names.length];
+        return partLine({ id: i + 1, name, categoryName, brand });
+      });
+      if (count % 2 === 0)
+        items.push(serviceLine({ name: "ส่วนลด", unitPrice: -50 }));
+      taxBills.push(
+        repairWith(items, {
+          status: count % 3 === 0 ? "COMPLETED" : "PAID",
+          // บิลเครดิตที่จ่ายด้วยเช็ค ใบกำกับภาษียังต้องมีรายการครบ ไม่ใช่บรรทัดอ้างใบส่งของ
+          deliveryNo: count === 7 ? "DO-7001-0001" : null,
+          paymentMethod: count === 7 ? "CHEQUE" : "CASH",
+          depositAmount: count === 8 ? 500 : null,
+          depositPaidAt: "2027-01-10T03:00:00.000Z",
+          customer: {
+            name: "บริษัท ศรีสะเกษขนส่ง จำกัด",
+            address: "99 ถนนกสิกรรม",
+            taxId: "0105550123451",
+            branchCode: count === 9 ? "00002" : null,
+          },
+          taxInvoice: {
+            number: "RE-7001-0013",
+            issuedAt,
+            vatRate: 7,
+            baseAmount: 6495.33,
+            vatAmount: 454.67,
+            replacesNo: null,
+            isCopy: false,
+            ...meta,
+          },
+        }),
+      );
+    }
+  }
+
+  it.each(taxBills.map((b, i) => [i, b]))("ใบกำกับภาษีชุดที่ %i", (_, raw) => {
+    const client = asIssued(raw);
+    const serverBill = server.asIssued(raw);
+    expect(receiptDocTitle(client)).toBe("ใบเสร็จรับเงิน/ใบกำกับภาษี");
+    expect(server.receiptDocTitle(serverBill)).toBe(receiptDocTitle(client));
+    expect(receiptDocNo(client)).toBe("RE-7001-0013");
+    expect(server.receiptDocNo(serverBill)).toBe(receiptDocNo(client));
+    expect(receiptDateOf(client)).toBe(issuedAt);
+    expect(server.receiptDateOf(serverBill)).toBe(issuedAt);
+    expect(taxSubtitleOf(client)).toBe(server.taxSubtitleOf(serverBill));
+    expect(rowsLimitOf(client)).toBe(server.rowsLimitOf(serverBill));
+
+    for (const showBrand of [true, false]) {
+      const c = buildReceiptPages(client, { showBrand });
+      const s = server.receiptPages(serverBill, { showBrand });
+      const clientName = (row) => receiptRowName(row, showBrand);
+      expect(shape(c.pages, clientName)).toEqual(shape(s.pages, s.rowName));
+      const summary = receiptSummaryOf(client, c.discountItems);
+      expect(summary).toEqual(
+        server.receiptSummaryOf(serverBill, s.discountItems),
+      );
+      expect(summary.fixed).toBe(true);
+      expect(summary.above.map((row) => row.key)).toContain("vat");
+    }
+  });
+
+  // ใบส่งของกับใบรับเงินมัดจำของบิลเดียวกันยังเป็นเอกสารแบบเดิม
+  it("ใบส่งของและใบรับเงินมัดจำไม่ใช่ใบกำกับภาษี", () => {
+    const raw = taxBills.find((b) => b.depositAmount);
+    expect(asDepositReceipt(asIssued(raw)).taxInvoice).toBeNull();
+    expect(server.asDepositReceipt(server.asIssued(raw)).taxInvoice).toBeNull();
+    const delivery = taxBills.find((b) => b.deliveryNo);
+    expect(asDeliveryNote(asIssued(delivery)).taxInvoice).toBeNull();
+  });
+});
+
+// ใบอย่างย่อ: ชื่อใบต่างจากเต็มรูป ไม่มีแถวแยกภาษี บอกรวมภาษีแล้วต่อท้ายยอดรวม
+describe("ใบกำกับภาษีอย่างย่อตรงกันทั้งสองฝั่ง", () => {
+  const cases = [1, 7, 8, 12].map((count) =>
+    repairWith(
+      Array.from({ length: count }, (_, i) => {
+        const [name, categoryName, brand] = names[i % names.length];
+        return partLine({ id: i + 1, name, categoryName, brand });
+      }),
+      {
+        depositAmount: count === 8 ? 500 : null,
+        depositPaidAt: "2027-01-10T03:00:00.000Z",
+        taxInvoice: {
+          number: "RE-7001-0004",
+          kind: "ABBREVIATED",
+          issuedAt: "2027-01-15T04:00:00.000Z",
+          vatRate: 7,
+          baseAmount: 1121.5,
+          vatAmount: 78.5,
+          replacesNo: count === 12 ? "RE-7001-0002" : null,
+          isCopy: count === 7,
+        },
+      },
+    ),
+  );
+  it.each(cases.map((b, i) => [i, b]))("ใบอย่างย่อชุดที่ %i", (_, raw) => {
+    const client = asIssued(raw);
+    const serverBill = server.asIssued(raw);
+    expect(receiptDocTitle(client)).toBe("ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ");
+    expect(server.receiptDocTitle(serverBill)).toBe(receiptDocTitle(client));
+    expect(server.receiptDocNo(serverBill)).toBe("RE-7001-0004");
+    expect(server.isAbbreviatedTaxInvoice(serverBill)).toBe(true);
+    const c = buildReceiptPages(client);
+    const s = server.receiptPages(serverBill);
+    expect(shape(c.pages, (row) => receiptRowName(row, true))).toEqual(
+      shape(s.pages, s.rowName),
+    );
+    const summary = receiptSummaryOf(client, c.discountItems);
+    expect(summary).toEqual(
+      server.receiptSummaryOf(serverBill, s.discountItems),
+    );
+    const keys = summary.above.map((row) => row.key);
+    expect(keys).not.toContain("vat");
+    expect(summary.sum.vatIncluded).toBe(true);
+  });
+});
+
+describe("สำนักงานใหญ่นำหน้าที่อยู่ร้านตรงกันทั้งสองฝั่ง", () => {
+  it.each([
+    [{}, false],
+    [{ taxInvoice: { kind: "FULL" } }, true],
+  ])("%o", (repair, headOffice) => {
+    expect(shopAddressOf(repair).startsWith("สำนักงานใหญ่ ")).toBe(headOffice);
+    expect(server.shopAddressOf(repair)).toBe(shopAddressOf(repair));
+  });
+});
+
+describe("ใบเต็มรูปต่อสาขาของผู้ซื้อท้ายชื่อ ตรงกันทั้งสองฝั่ง", () => {
+  const company = { name: "บริษัท ก จำกัด", taxId: "0105550123451" };
+  it.each([
+    [{ customer: company }, "บริษัท ก จำกัด"],
+    [
+      { customer: company, taxInvoice: { kind: "FULL" } },
+      "บริษัท ก จำกัด (สำนักงานใหญ่)",
+    ],
+    [
+      {
+        customer: { ...company, branchCode: "00002" },
+        taxInvoice: { kind: "FULL" },
+      },
+      "บริษัท ก จำกัด (สาขาที่ 00002)",
+    ],
+    [
+      { customer: company, taxInvoice: { kind: "ABBREVIATED" } },
+      "บริษัท ก จำกัด",
+    ],
+    [
+      {
+        customer: { name: "สมศรี", taxId: null },
+        taxInvoice: { kind: "FULL" },
+      },
+      "สมศรี",
+    ],
+    [
+      {
+        customer: { ...company, name: "บริษัท ก จำกัด (สำนักงานใหญ่)" },
+        taxInvoice: { kind: "FULL" },
+      },
+      "บริษัท ก จำกัด (สำนักงานใหญ่)",
+    ],
+  ])("%o", (repair, name) => {
+    expect(customerNameOf(repair)).toBe(name);
+    expect(server.customerNameOf(repair)).toBe(name);
   });
 });

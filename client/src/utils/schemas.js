@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  isValidTaxId,
+  PURCHASE_TAX_CLAIM_MONTHS,
+  taxMonthGap,
+} from "@/utils/vat";
 
 export const loginSchema = z.object({
   email: z.string().min(1, "กรุณากรอกอีเมล").email("กรุณากรอกอีเมลที่ถูกต้อง"),
@@ -98,6 +103,13 @@ export const repairSchema = z
     taxId: z
       .string()
       .regex(/^[0-9]{13}$/, "กรุณากรอกเลขประจำตัวผู้เสียภาษีอากร 13 หลัก")
+      .refine(isValidTaxId, "เลขประจำตัวผู้เสียภาษีอากรไม่ถูกต้อง")
+      .optional()
+      .or(z.literal("")),
+    // 00000 = สำนักงานใหญ่ (ต้องตรงกับ repairSchema ฝั่งเซิร์ฟเวอร์)
+    branchCode: z
+      .string()
+      .regex(/^[0-9]{5}$/, "กรุณากรอกรหัสสาขา 5 หลัก")
       .optional()
       .or(z.literal("")),
     brand: z.string().optional(),
@@ -561,4 +573,70 @@ export const updateShopPurchaseSchemaFor = (needsName) =>
     unit: purchaseUnitField,
     takenAt: purchaseTakenAtField,
     unitPrice: purchaseUnitPriceField,
+  });
+
+// ต้องตรงกับ vatSettingSchema ฝั่งเซิร์ฟเวอร์
+export const vatSettingSchema = z.object({
+  startDate: z.string(),
+  rate: z
+    .string()
+    .min(1, "กรุณากรอกอัตราภาษี")
+    .refine((v) => Number(v) > 0, "อัตราภาษีต้องมากกว่า 0")
+    .refine((v) => Number(v) <= 30, "อัตราภาษีต้องไม่เกิน 30%"),
+  abbreviatedEnabled: z.boolean(),
+});
+
+// ต้องตรงกับ purchaseTaxInvoiceSchema ฝั่งเซิร์ฟเวอร์ (ช่องเงินเป็นข้อความในฟอร์ม)
+const satangText = (label) =>
+  z
+    .string()
+    .min(1, `กรุณากรอก${label}`)
+    .regex(/^\d+(\.\d{1,2})?$/, `${label}มีทศนิยมได้ไม่เกิน 2 ตำแหน่ง`)
+    .refine((v) => Number(v) <= 99999999.99, `${label}สูงเกินไป`);
+
+export const purchaseTaxInvoiceSchema = z
+  .object({
+    taxMonth: z.string().regex(/^\d{4}-\d{2}$/, "กรุณาเลือกเดือนที่ยื่น"),
+    issuedAt: z.string().min(1, "กรุณาเลือกวันที่ใบกำกับภาษี"),
+    number: z
+      .string()
+      .trim()
+      .min(1, "กรุณากรอกเลขที่ใบกำกับภาษี")
+      .max(50, "เลขที่ใบกำกับภาษียาวเกิน 50 ตัวอักษร"),
+    sellerName: z
+      .string()
+      .trim()
+      .min(1, "กรุณากรอกชื่อผู้ขาย")
+      .max(200, "ชื่อผู้ขายยาวเกิน 200 ตัวอักษร"),
+    sellerTaxId: z
+      .string()
+      .regex(/^[0-9]{13}$/, "กรุณากรอกเลขประจำตัวผู้เสียภาษีอากร 13 หลัก")
+      .refine(isValidTaxId, "เลขประจำตัวผู้เสียภาษีอากรไม่ถูกต้อง"),
+    // ว่าง = สำนักงานใหญ่
+    sellerBranch: z
+      .string()
+      .regex(/^[0-9]{5}$/, "กรุณากรอกรหัสสาขา 5 หลัก")
+      .or(z.literal("")),
+    baseAmount: satangText("มูลค่าสินค้าหรือบริการ").refine(
+      (v) => Number(v) > 0,
+      "มูลค่าสินค้าหรือบริการต้องมากกว่า 0",
+    ),
+    vatAmount: satangText("ภาษีมูลค่าเพิ่ม"),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.issuedAt) return;
+    const gap = taxMonthGap(data.issuedAt, data.taxMonth);
+    if (gap < 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["issuedAt"],
+        message: "วันที่ใบกำกับภาษีต้องไม่เกินเดือนที่ยื่น",
+      });
+    } else if (gap > PURCHASE_TAX_CLAIM_MONTHS) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["issuedAt"],
+        message: `ใบกำกับภาษีซื้อใช้ได้ภายใน ${PURCHASE_TAX_CLAIM_MONTHS} เดือนนับจากเดือนที่ออกใบ`,
+      });
+    }
   });

@@ -21,6 +21,7 @@ import ToggleSwitch from "@/components/ui/ToggleSwitch";
 
 const DOC_TYPES = [
   { id: "RE", label: "ใบเสร็จรับเงิน" },
+  { id: "JO", label: "ใบสั่งซ่อม" },
   { id: "DO", label: "ใบส่งของ" },
   { id: "QT", label: "ใบเสนอราคา" },
   { id: "BL", label: "ใบวางบิล" },
@@ -225,7 +226,7 @@ const DocumentNumbers = () => {
       </ReportPeriodHeader>
 
       <div className="bg-surface -mt-4 flex w-full flex-1 flex-col rounded-tl-2xl rounded-tr-2xl px-5 pb-28 xl:pb-4">
-        {/* แถบเทาแบบแท็บในแผ่นขาวหน้าอื่น (ร้านค้า อะไหล่ขายดี) สี่ประเภทจึงวางสองแถว */}
+        {/* แถบเทาแบบแท็บในแผ่นขาวหน้าอื่น (ร้านค้า อะไหล่ขายดี) วางสองคอลัมน์ ตัวสุดท้ายที่เหลือเดี่ยวกินเต็มแถว */}
         <div className="mt-4 grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1">
           {DOC_TYPES.map((type) => (
             <button
@@ -238,7 +239,7 @@ const DocumentNumbers = () => {
                 )
               }
               aria-pressed={prefix === type.id}
-              className={`font-athiti h-10 cursor-pointer rounded-lg text-lg font-semibold duration-300 md:text-xl ${
+              className={`font-athiti h-10 cursor-pointer rounded-lg text-lg font-semibold duration-300 last:odd:col-span-2 md:text-xl ${
                 prefix === type.id
                   ? "bg-gradient-primary text-surface shadow-lg"
                   : "text-subtle-dark"

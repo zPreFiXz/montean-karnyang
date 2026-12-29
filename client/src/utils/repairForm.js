@@ -26,6 +26,7 @@ export const repairToForm = (repair) => {
     address: repair?.customer?.address || "",
     phoneNumber: repair?.customer?.phoneNumber || "",
     taxId: repair?.customer?.taxId || "",
+    branchCode: repair?.customer?.branchCode || "",
     brand: repair?.vehicle?.vehicleModel?.brand || "",
     model: repair?.vehicle?.vehicleModel?.model || "",
     plateLetters,

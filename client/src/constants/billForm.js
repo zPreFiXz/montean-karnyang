@@ -6,6 +6,7 @@ export const EMPTY_FORM = {
   address: "",
   phoneNumber: "",
   taxId: "",
+  branchCode: "",
   brand: "",
   model: "",
   plateLetters: "",
@@ -16,4 +17,10 @@ export const EMPTY_FORM = {
   description: "",
 };
 
-export const CUSTOMER_FIELDS = ["name", "address", "phoneNumber", "taxId"];
+export const CUSTOMER_FIELDS = [
+  "name",
+  "address",
+  "phoneNumber",
+  "taxId",
+  "branchCode",
+];

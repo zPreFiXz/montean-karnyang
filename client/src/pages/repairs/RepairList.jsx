@@ -82,8 +82,10 @@ const RepairList = () => {
       repair?.vehicle?.vehicleModel?.model,
       repair?.customer?.name,
       repair?.receiptNo,
+      repair?.jobNo,
       repair?.deliveryNo,
       repair?.quotationNo,
+      ...(repair?.taxInvoices || []).map((invoice) => invoice.number),
     ]
       .filter(Boolean)
       .some((field) => String(field).toLowerCase().includes(search));

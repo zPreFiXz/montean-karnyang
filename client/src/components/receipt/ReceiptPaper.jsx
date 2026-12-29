@@ -1,11 +1,15 @@
 import { formatPhone } from "@/utils/formats";
 import { bahtText } from "@/utils/bahtText";
 import {
-  MIN_ROWS,
   PAYMENT_BOXES,
   PAYMENT_QR_NAME,
   SHOP,
   buildReceiptPages,
+  formatMoneyFixed,
+  VAT_INCLUDED_TEXT,
+  rowsLimitOf,
+  shopAddressOf,
+  taxSubtitleOf,
   depositDueDateText,
   receiptSummaryOf,
   formatAmount,
@@ -19,6 +23,7 @@ import {
   receiptHeaderInfo,
   rowLines,
   receiptRowName,
+  customerNameOf,
 } from "@/utils/receipt";
 
 const ReceiptPaper = ({
@@ -30,7 +35,7 @@ const ReceiptPaper = ({
 }) => {
   const { day, month, year, vehicleName, plateText, fleetNo } =
     receiptHeaderInfo(repair);
-  const customerName = repair.customer?.name || "";
+  const customerName = customerNameOf(repair);
   const customerAddress = repair.customer?.address || "";
   const customerTaxId = repair.customer?.taxId || "";
   const customerPhone = repair.customer?.phoneNumber || "";
@@ -54,7 +59,9 @@ const ReceiptPaper = ({
     (sum, row) => sum + rowLines(row, showBrand),
     0,
   );
-  const blankRows = Math.max(0, MIN_ROWS - usedLines - summaryRows);
+  const blankRows = Math.max(0, rowsLimitOf(repair) - usedLines - summaryRows);
+  const money = summary.fixed ? formatMoneyFixed : formatMoney;
+  const taxSubtitle = taxSubtitleOf(repair);
   // ชื่อส่วนลดพิมพ์เองได้ยาวเท่าไรก็ได้ ให้ตัดขึ้นบรรทัดใหม่ แถวอื่นเป็นคำสั้นที่ระบบตั้ง
   const dueDateText = depositDueDateText(repair);
   // แถวแรกใต้ยอดรวมกินที่ว่างฝั่งซ้ายของทุกแถว (ต้องตรงกับ due-note ใน receiptHtml.js)
@@ -91,7 +98,7 @@ const ReceiptPaper = ({
       <td
         className={`border border-black px-1 text-right ${row.bold ? "font-semibold" : ""}`}
       >
-        {formatMoney(row.amount)}
+        {money(row.amount)}
       </td>
     </tr>
   );
@@ -116,6 +123,7 @@ const ReceiptPaper = ({
               {repair.isCancelled && " (ยกเลิก)"}
             </p>
             {copyLabel && <p>({copyLabel})</p>}
+            {taxSubtitle && <p>{taxSubtitle}</p>}
             <p className="text-[17pt] font-semibold">{SHOP.name}</p>
           </div>
           <p className="flex items-end justify-end gap-1 whitespace-nowrap">
@@ -129,7 +137,7 @@ const ReceiptPaper = ({
           </p>
         </div>
 
-        <p className="mt-0.5 text-center">{SHOP.address}</p>
+        <p className="mt-0.5 text-center">{shopAddressOf(repair)}</p>
         <p className="text-center">{SHOP.contact}</p>
 
         <div className="mt-2 flex justify-end gap-3">
@@ -154,7 +162,7 @@ const ReceiptPaper = ({
         </div>
 
         <div className="mt-1.5 space-y-[5px]">
-          {/* ต้องตรงกับ receiptHtml.js */}
+          {/* ต้องตรงกับ receiptHtml.js สาขาของผู้ซื้อต่อท้ายชื่อ */}
           <p className="flex items-end gap-1.5">
             <span className="whitespace-nowrap">ชื่อลูกค้า</span>
             <span className="min-w-0 flex-1 truncate border-b border-dotted border-black text-center font-semibold">
@@ -282,12 +290,13 @@ const ReceiptPaper = ({
                     <span className="font-semibold">
                       {bahtText(summary.sum.amount)}
                     </span>
+                    {summary.sum.vatIncluded && ` ${VAT_INCLUDED_TEXT}`}
                   </td>
                   <td className="border border-black px-1 text-center whitespace-nowrap">
                     {summary.sum.label}
                   </td>
                   <td className="border border-black px-1 text-right text-[13pt] font-semibold">
-                    {formatMoney(summary.sum.amount)}
+                    {money(summary.sum.amount)}
                   </td>
                 </tr>
                 {summary.below.map(summaryRow)}

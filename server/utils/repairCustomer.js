@@ -2,9 +2,11 @@
 // แก้บิลเดิม: ฟอร์มคือข้อมูลล่าสุด ลบช่องได้ / บิลใหม่: ช่องว่างไม่ทับของเดิม
 const resolveCustomer = async (
   tx,
-  { name, address, taxId, phoneNumber },
+  { name, address, taxId, branchCode, phoneNumber },
   existingCustomer = null,
 ) => {
+  // สาขามีความหมายเฉพาะผู้ซื้อที่มีเลขผู้เสียภาษี
+  const branch = taxId ? branchCode || null : null;
   const isEmpty = !name && !address && !taxId && !phoneNumber;
 
   // เขียนทับเฉพาะช่องที่กรอกมา — ใช้กับลูกค้ารายอื่นที่ไม่ได้เปิดแก้อยู่
@@ -12,6 +14,7 @@ const resolveCustomer = async (
     name: name || customer.name,
     address: address || customer.address,
     taxId: taxId || customer.taxId,
+    branchCode: taxId ? branch : customer.branchCode,
     phoneNumber: phoneNumber || customer.phoneNumber,
   });
 
@@ -55,6 +58,7 @@ const resolveCustomer = async (
         name: name || null,
         address: address || null,
         taxId: taxId || null,
+        branchCode: branch,
         phoneNumber: phoneNumber || null,
         ...(isRenamed ? { organizationType: null } : {}),
       },
@@ -78,6 +82,7 @@ const resolveCustomer = async (
         name: name || null,
         address: address || null,
         taxId: taxId || null,
+        branchCode: branch,
         phoneNumber,
       },
     });
@@ -89,7 +94,8 @@ const resolveCustomer = async (
     if (byName) {
       if (
         (address && address !== byName.address) ||
-        (taxId && taxId !== byName.taxId)
+        (taxId && taxId !== byName.taxId) ||
+        (taxId && branch !== byName.branchCode)
       ) {
         return tx.customer.update({
           where: { id: byName.id },
@@ -104,6 +110,7 @@ const resolveCustomer = async (
         name,
         address: address || null,
         taxId: taxId || null,
+        branchCode: branch,
         phoneNumber: null,
       },
     });

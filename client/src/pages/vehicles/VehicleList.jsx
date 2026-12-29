@@ -25,9 +25,12 @@ const plateCollator = new Intl.Collator("th", { numeric: true });
 const matchNote = (repair, search) => {
   if (!repair) return undefined;
   const q = String(search || "").toLowerCase();
-  const docNo = [repair.receiptNo, repair.deliveryNo, repair.quotationNo].find(
-    (no) => no && q && no.toLowerCase().includes(q),
-  );
+  const docNo = [
+    repair.receiptNo,
+    repair.jobNo,
+    repair.deliveryNo,
+    repair.quotationNo,
+  ].find((no) => no && q && no.toLowerCase().includes(q));
   return docNo || repair.customer?.name;
 };
 

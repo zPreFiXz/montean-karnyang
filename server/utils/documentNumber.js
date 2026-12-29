@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const { getVatSetting, vatAppliesTo } = require("./vat");
 
 // เลขเอกสารแยกตามประเภท แต่ละประเภทเรียงต่อกันเองและเริ่ม 0001 ใหม่ทุกเดือน เช่น RE-6909-0001
 // ต้องตรงกับการใส่เลขย้อนหลังใน migration 20260927000000_add_document_numbers
@@ -8,6 +9,10 @@ const PREFIX = {
   delivery: "DO",
   quotation: "QT",
   billing: "BL",
+  // ใบสั่งซ่อม จดภาษีแล้วเป็นเลขของงานซ่อมตั้งแต่เปิดบิล ก่อนจดใช้เลข RE เปลี่ยนคำนำหน้า
+  job: "JO",
+  // ใบเสร็จรับเงิน/ใบกำกับภาษี (เต็มรูปและอย่างย่อ) ตัวนับเดียวกับใบเสร็จ ออกตอนออกใบจริง เลขจะเรียงตามวันที่บนใบ
+  taxInvoice: "RE",
 };
 
 // นับเดือนตามเวลาไทยเสมอ เครื่องที่รันจะตั้งเขตเวลาไว้แบบไหนก็ได้เลขชุดเดียวกัน
@@ -52,7 +57,9 @@ const assignRepairDocumentNo = async (tx, repairId) => {
     where: { id: repairId },
     select: {
       status: true,
+      type: true,
       receiptNo: true,
+      jobNo: true,
       deliveryNo: true,
       quotationNo: true,
       createdAt: true,
@@ -62,9 +69,19 @@ const assignRepairDocumentNo = async (tx, repairId) => {
   if (!repair) return;
 
   const data = {};
-  const needsReceipt = ["IN_PROGRESS", "COMPLETED", "PAID"].includes(
-    repair.status,
-  );
+  const isOpen = ["IN_PROGRESS", "COMPLETED", "PAID"].includes(repair.status);
+  // จดภาษีแล้วเลข RE เป็นเลขใบกำกับภาษี (utils/taxInvoice) งานซ่อมใช้เลข JO เรียกงานแทน ขายหน้าร้านจ่ายเลยไม่ต้องมี
+  const vatActive = vatAppliesTo(await getVatSetting(tx), repair);
+  const needsReceipt = isOpen && !vatActive;
+  if (
+    vatActive &&
+    repair.type !== "SALE" &&
+    (isOpen || repair.status === "CREDIT") &&
+    !repair.jobNo &&
+    !repair.receiptNo
+  ) {
+    data.jobNo = await nextDocumentNo(tx, PREFIX.job, repair.createdAt);
+  }
   if (needsReceipt && !repair.receiptNo) {
     data.receiptNo = await nextDocumentNo(
       tx,
@@ -106,6 +123,7 @@ const splitDocNosOnDelete = async (db, repair) => {
     repair.receiptNo,
     repair.deliveryNo,
     repair.quotationNo,
+    repair.jobNo,
   ]) {
     const match = DOC_NO_PATTERN.exec(docNo || "");
     if (!match) continue;
@@ -146,6 +164,13 @@ const releaseReceiptNo = async (tx, repairId) => {
     where: { id: repairId },
     select: { receiptNo: true },
   });
+  // เลขที่เป็นใบกำกับภาษีแล้วต้องอยู่ในรายงานภาษีขาย คืนไม่ได้
+  if (
+    repair?.receiptNo &&
+    (await tx.taxInvoice.count({ where: { number: repair.receiptNo } }))
+  ) {
+    return;
+  }
   const { releasable } = await splitDocNosOnDelete(tx, {
     receiptNo: repair?.receiptNo,
   });
@@ -204,6 +229,9 @@ const issueBillingNo = (prisma, customerId, repairIds) =>
   });
 
 module.exports = {
+  PREFIX,
+  nextDocumentNo,
+  peekDocumentNo,
   assignRepairDocumentNo,
   releaseRepairDocumentNo,
   releaseReceiptNo,

@@ -8,12 +8,17 @@ const {
   docNosSkippedOnDelete,
 } = require("../utils/documentNumber");
 
-const fakeDb = (repairs) => {
+const fakeDb = (repairs, { vatSetting = null, taxInvoiceNos = [] } = {}) => {
   const counters = new Map();
   const key = ({ prefix, period }) => `${prefix}:${period}`;
   return {
     counters,
     repairs,
+    vatSetting: { findUnique: async () => vatSetting },
+    taxInvoice: {
+      count: async ({ where }) =>
+        taxInvoiceNos.filter((no) => no === where.number).length,
+    },
     documentCounter: {
       findUnique: async ({ where }) =>
         counters.get(key(where.prefix_period)) || null,
@@ -154,4 +159,58 @@ test("บิลซ่อมที่ได้เลขใบเสร็จต�
   });
   await assignRepairDocumentNo(db, 1);
   assert.equal(db.repairs[0].receiptNo, "RE-6910-0001");
+});
+
+const VAT_FROM_OCT = { startDate: new Date("2026-10-01T00:00:00.000Z") };
+
+test("จดภาษีแล้ว งานซ่อมได้เลข JO ตอนเปิดบิล ยังไม่มีเลข RE ขายหน้าร้านไม่ต้องมี JO", async () => {
+  const db = fakeDb(
+    [
+      bill(1, "IN_PROGRESS", { type: "SUSPENSION" }),
+      bill(2, "CREDIT", { type: "GENERAL" }),
+      bill(3, "PAID", { type: "SALE" }),
+      bill(4, "ESTIMATE", { type: "GENERAL" }),
+    ],
+    { vatSetting: VAT_FROM_OCT },
+  );
+  for (const id of [1, 2, 3, 4]) await assignRepairDocumentNo(db, id);
+  assert.deepEqual(
+    db.repairs.map((r) => [r.jobNo, r.receiptNo]),
+    [
+      ["JO-6910-0001", undefined],
+      ["JO-6910-0002", undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+    ],
+  );
+  assert.equal(db.repairs[1].deliveryNo, "DO-6910-0001");
+  assert.equal(db.repairs[3].quotationNo, "QT-6910-0001");
+});
+
+test("บิลที่ได้เลข RE ก่อนวันจดไม่ได้เลข JO เพิ่ม", async () => {
+  const db = fakeDb(
+    [bill(1, "COMPLETED", { type: "GENERAL", receiptNo: "RE-6909-0009" })],
+    { vatSetting: VAT_FROM_OCT },
+  );
+  await assignRepairDocumentNo(db, 1);
+  assert.equal(db.repairs[0].jobNo, undefined);
+});
+
+test("ลบบิลที่เป็นเลข JO ล่าสุด คืนเลขให้บิลถัดไป", async () => {
+  const db = fakeDb([bill(1, "IN_PROGRESS", { type: "GENERAL" })], {
+    vatSetting: VAT_FROM_OCT,
+  });
+  await assignRepairDocumentNo(db, 1);
+  await releaseRepairDocumentNo(db, db.repairs[0]);
+  assert.equal(db.counters.get("JO:6910").lastNo, 0);
+});
+
+test("เลขใบเสร็จที่เป็นใบกำกับภาษีแล้วไม่คืนตอนกลับเป็นใบเสนอราคา", async () => {
+  const db = fakeDb([bill(1, "ESTIMATE", { receiptNo: "RE-6910-0001" })], {
+    taxInvoiceNos: ["RE-6910-0001"],
+  });
+  db.counters.set("RE:6910", { prefix: "RE", period: "6910", lastNo: 1 });
+  await releaseReceiptNo(db, 1);
+  assert.equal(db.repairs[0].receiptNo, "RE-6910-0001");
+  assert.equal(db.counters.get("RE:6910").lastNo, 1);
 });

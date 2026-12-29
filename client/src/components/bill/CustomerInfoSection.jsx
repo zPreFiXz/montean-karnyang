@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { ChevronDown, ContactRound } from "lucide-react";
+import PillButton from "@/components/ui/PillButton";
+import { HEAD_OFFICE } from "@/utils/vat";
 import CustomerNameInput from "@/components/forms/CustomerNameInput";
 import FormInput from "@/components/forms/FormInput";
 import { formatPhone } from "@/utils/formats";
@@ -11,6 +14,17 @@ const CustomerInfoSection = ({
   onToggle,
   setValue,
 }) => {
+  const branchCode = watch("branchCode");
+  // เลือกสาขาแล้วยังไม่ได้พิมพ์รหัส ช่องต้องยังอยู่ จึงจำปุ่มที่กดไว้แยกจากค่าในฟอร์ม
+  const [isBranchPicked, setIsBranchPicked] = useState(false);
+  const isBranch =
+    isBranchPicked || (!!branchCode && branchCode !== HEAD_OFFICE);
+
+  const pickHeadOffice = () => {
+    setIsBranchPicked(false);
+    setValue("branchCode", "", { shouldValidate: true });
+  };
+
   const handleSelectCustomer = (customer) => {
     setValue("name", customer.name || "", { shouldValidate: true });
     setValue("phoneNumber", customer.phoneNumber || "", {
@@ -18,6 +32,10 @@ const CustomerInfoSection = ({
     });
     setValue("address", customer.address || "");
     setValue("taxId", customer.taxId || "", { shouldValidate: true });
+    setIsBranchPicked(false);
+    setValue("branchCode", customer.branchCode || "", {
+      shouldValidate: true,
+    });
   };
 
   return (
@@ -112,6 +130,51 @@ const CustomerInfoSection = ({
               }}
               customClass="w-full"
             />
+            {/* ใบกำกับภาษีต้องระบุสาขาของผู้ซื้อที่มีเลขผู้เสียภาษี ไม่เลือก = สำนักงานใหญ่ */}
+            {watch("taxId") && (
+              <div>
+                <p className="text-subtle-dark mb-2 text-xl font-medium">
+                  สาขา
+                </p>
+                <div className="flex gap-2">
+                  <PillButton
+                    active={!isBranch}
+                    aria-pressed={!isBranch}
+                    onClick={pickHeadOffice}
+                    className="h-10"
+                  >
+                    สำนักงานใหญ่
+                  </PillButton>
+                  <PillButton
+                    active={isBranch}
+                    aria-pressed={isBranch}
+                    onClick={() => setIsBranchPicked(true)}
+                    className="h-10"
+                  >
+                    สาขา
+                  </PillButton>
+                </div>
+                {isBranch && (
+                  <FormInput
+                    register={register}
+                    name="branchCode"
+                    label="รหัสสาขา"
+                    type="text"
+                    placeholder="เช่น 00001"
+                    color="subtle-dark"
+                    maxLength={5}
+                    errors={errors}
+                    inputMode="numeric"
+                    onInput={(e) => {
+                      e.target.value = e.target.value
+                        .replace(/[^0-9]/g, "")
+                        .slice(0, 5);
+                    }}
+                    customClass="mt-3 w-full"
+                  />
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

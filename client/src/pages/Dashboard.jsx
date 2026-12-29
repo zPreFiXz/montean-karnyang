@@ -472,7 +472,7 @@ const Dashboard = () => {
               </button>
 
               <div
-                className={`bg-surface fixed inset-0 z-50 transform duration-500 ease-in-out ${
+                className={`bg-surface fixed inset-0 z-50 transform overflow-y-auto overscroll-contain duration-500 ease-in-out ${
                   isMenuOpen ? "translate-x-0" : "translate-x-full"
                 } ${!isMenuOpen ? "pointer-events-none" : ""}`}
               >
@@ -501,7 +501,8 @@ const Dashboard = () => {
                     </button>
                   </div>
                 </div>
-                <div className="bg-surface -mt-4 rounded-tl-2xl rounded-tr-2xl px-5 py-4">
+                {/* เลื่อนได้ และเผื่อที่ใต้ปุ่มสุดท้ายให้พ้นแถบเมนูล่าง */}
+                <div className="bg-surface -mt-4 rounded-tl-2xl rounded-tr-2xl px-5 pt-4 pb-28">
                   <div>
                     {/* ใช้ links.js ชุดเดียวกับเมนูจอใหญ่ */}
                     {[

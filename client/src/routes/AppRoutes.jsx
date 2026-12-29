@@ -40,6 +40,7 @@ const UserList = lazy(pageImports.UserList);
 const EmployeeList = lazy(pageImports.EmployeeList);
 const SalesReport = lazy(pageImports.SalesReport);
 const TopItemsReport = lazy(pageImports.TopItemsReport);
+const VatReport = lazy(pageImports.VatReport);
 const AttendanceReport = lazy(pageImports.AttendanceReport);
 const NotFound = lazy(pageImports.NotFound);
 
@@ -147,6 +148,16 @@ const AppRoutes = () => {
           <Route path="employees" element={<EmployeeList />} />
           <Route path="reports/sales" element={<SalesReport />} />
           <Route path="reports/top-items" element={<TopItemsReport />} />
+          <Route path="reports/vat" element={<VatReport />} />
+          {/* ลิงก์เดิมก่อนรวมหน้า */}
+          <Route
+            path="reports/sales-tax"
+            element={<Navigate to="/admin/reports/vat" replace />}
+          />
+          <Route
+            path="reports/purchase-tax"
+            element={<Navigate to="/admin/reports/vat?tab=purchase" replace />}
+          />
           <Route path="reports/attendance" element={<AttendanceReport />} />
         </Route>
 

@@ -28,6 +28,8 @@ const ReportPeriodHeader = ({
   pickerAtTop = showPeriodTabs,
   // ชื่อหน้ายาว จอแคบเหลือแค่ไอคอนปฏิทิน
   compactPicker = false,
+  // ปุ่มวงกลมขวาบน (เช่น ตั้งค่า) ใช้ได้เมื่อปุ่มเลือกช่วงไม่ได้อยู่ขวาบน
+  action = null,
   children,
 }) => {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -114,6 +116,7 @@ const ReportPeriodHeader = ({
             </button>,
             "end",
           )}
+        {!pickerAtTop && action}
       </div>
 
       {showPeriodTabs && (

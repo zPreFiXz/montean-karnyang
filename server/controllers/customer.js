@@ -28,6 +28,7 @@ exports.listCustomers = async (req, res) => {
       phoneNumber: true,
       address: true,
       taxId: true,
+      branchCode: true,
     },
     orderBy: { updatedAt: "desc" },
     take: 20,
@@ -75,6 +76,7 @@ exports.getCustomer = async (req, res) => {
       phoneNumber: true,
       address: true,
       taxId: true,
+      branchCode: true,
       organizationType: true,
       repairs: {
         where: { ...NOT_CANCELLED, vehicleId: { not: null } },
@@ -158,6 +160,7 @@ exports.listOrganizations = async (req, res) => {
       phoneNumber: true,
       address: true,
       taxId: true,
+      branchCode: true,
       organizationType: true,
       repairs: {
         where: { status: "CREDIT" },
@@ -212,6 +215,7 @@ exports.listOrganizationRepairs = async (req, res) => {
       phoneNumber: true,
       address: true,
       taxId: true,
+      branchCode: true,
       organizationType: true,
     },
   });
@@ -482,6 +486,7 @@ const findBillRepairs = async (id, month, { reprint = false } = {}) => {
       phoneNumber: true,
       address: true,
       taxId: true,
+      branchCode: true,
     },
   });
 

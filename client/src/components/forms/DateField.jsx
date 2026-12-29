@@ -30,18 +30,28 @@ const DateField = ({
   disabled = false,
   // ช่องที่ต้องมีวันที่เสมอ (เช่น วันที่รับของ) ไม่มีกากบาท
   clearable = true,
+  // ป้ายยาวเกินที่ข้างช่องบนมือถือ วางป้ายไว้เหนือช่องแบบ FormInput
+  stacked = false,
 }) => {
   const [open, setOpen] = useState(false);
   const selected = fromDateValue(value);
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
+      <div
+        className={
+          stacked
+            ? "flex flex-col gap-1.5"
+            : "flex items-center justify-between gap-2"
+        }
+      >
         <p className="text-subtle-dark text-lg font-medium md:text-xl">
           {label}
         </p>
         {/* กากบาทอยู่นอกปุ่มเปิดปฏิทิน (ปุ่มซ้อนปุ่มไม่ได้) จึงวางทับมุมขวาของช่อง */}
-        <div className="relative w-52.5 shrink-0 md:w-60">
+        <div
+          className={`relative ${stacked ? "w-full" : "w-52.5 shrink-0 md:w-60"}`}
+        >
           <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
               <Button

@@ -12,15 +12,61 @@ import {
   isSingleQuantityItem,
   lineUnit,
 } from "@/constants/services";
+import { branchLabel } from "@/utils/vat";
 
 export const SHOP = {
   name: "ร้านมณเฑียรการยาง",
   address: "543 หมู่ที่ 5 ตำบลน้ำอ้อม อำเภอกันทรลักษ์ จังหวัดศรีสะเกษ 33110",
-  contact:
-    "โทร. 089-849-2861, 093-326-1705  เลขประจำตัวผู้เสียภาษี 3 33030032502 1",
+  phone: "โทร. 089-849-2861, 093-326-1705",
+  taxId: "เลขประจำตัวผู้เสียภาษี 3 3303 00325 02 1",
 };
+SHOP.contact = `${SHOP.phone}  ${SHOP.taxId}`;
 
 export const MIN_ROWS = 10;
+
+// ใบกำกับภาษี: ชื่อใบ เลขที่ และวันที่มาจากใบที่ออก (repair.taxInvoice ที่เซิร์ฟเวอร์ส่งมา) ไม่ใช่เลขใบเสร็จของบิล
+// (ต้องตรงกับ server/utils/receiptHtml.js)
+export const TAX_INVOICE_TITLE = "ใบเสร็จรับเงิน/ใบกำกับภาษี";
+export const ABBREVIATED_TAX_INVOICE_TITLE =
+  "ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ";
+// ใบอย่างย่อไม่ต้องมีผู้ซื้อและไม่แยกภาษี เขียนแค่ว่าราคารวมภาษีแล้ว
+export const VAT_INCLUDED_TEXT = "(รวมภาษีมูลค่าเพิ่มแล้ว)";
+// มีชื่อที่อยู่ลูกค้าและใช้ใบอย่างย่อได้ สวิตช์แสดงข้อมูลลูกค้าเลือกแบบใบ (ต้องตรงกับ taxInvoiceKindFor ฝั่งเซิร์ฟเวอร์)
+// เปลี่ยนแบบแล้วเซิร์ฟเวอร์นับพิมพ์ใหม่ ใบที่จะพิมพ์จึงเป็นต้นฉบับ
+export const withChosenTaxKind = (repair, kind) => {
+  const tax = repair?.taxInvoice;
+  if (!tax?.canChooseKind) return repair;
+  return kind === tax.kind
+    ? repair
+    : { ...repair, taxInvoice: { ...tax, kind, isCopy: false } };
+};
+export const isAbbreviatedTaxInvoice = (repair) =>
+  repair?.taxInvoice?.kind === "ABBREVIATED";
+export const taxSubtitleOf = (repair) => {
+  const tax = repair?.taxInvoice;
+  if (!tax) return "";
+  return [tax.isCopy ? "(สำเนา)" : ""].filter(Boolean).join(" ");
+};
+// บรรทัดสาขาของร้านกับบรรทัดใต้ชื่อใบกินที่ตาราง แผ่นจึงรับรายการได้น้อยลง
+const taxExtraLines = (repair) =>
+  repair?.taxInvoice ? 1 + (taxSubtitleOf(repair) ? 1 : 0) : 0;
+export const rowsLimitOf = (repair) => MIN_ROWS - taxExtraLines(repair);
+// ใบกำกับภาษีต้องบอกว่าผู้ขายเป็นสำนักงานใหญ่หรือสาขา นำหน้าที่อยู่ เพราะบรรทัดติดต่อเต็มกระดาษแล้ว
+export const shopAddressOf = (repair) =>
+  repair?.taxInvoice ? `สำนักงานใหญ่ ${SHOP.address}` : SHOP.address;
+// ใบเต็มรูปต้องมีสาขาของผู้ซื้อที่มีเลขผู้เสียภาษี ต่อท้ายชื่อ ถ้าพิมพ์ไว้ในชื่อแล้วไม่ซ้ำ
+export const customerNameOf = (repair) => {
+  const name = repair?.customer?.name || "";
+  if (
+    !name ||
+    !repair?.taxInvoice ||
+    isAbbreviatedTaxInvoice(repair) ||
+    !repair.customer?.taxId
+  )
+    return name;
+  const branch = branchLabel(repair.customer.branchCode);
+  return name.includes(branch) ? name : `${name} (${branch})`;
+};
 
 // ชื่อบัญชีที่ขึ้นเมื่อสแกน QR รับเงิน (ไฟล์ public/payment-qr.svg ต้องตรงกับ server/assets/payment-qr.svg)
 export const PAYMENT_QR_NAME = "มณเฑียรการยาง";
@@ -134,6 +180,12 @@ export const shortWorkNameBase = (item) => {
 export const hasShortenableName = (items = []) =>
   items.some((item) => shortWorkName(item) !== item.itemName);
 
+export const formatMoneyFixed = (value) =>
+  Number(value || 0).toLocaleString("th-TH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
 export const formatMoney = (value) =>
   Number(value || 0).toLocaleString("th-TH", { maximumFractionDigits: 2 });
 
@@ -197,6 +249,7 @@ export const canReprintDeliveryNote = (repair) =>
   repair?.status === "PAID" && !!repair?.deliveryNo;
 export const asDeliveryNote = (repair) => ({
   ...repair,
+  taxInvoice: null,
   status: "CREDIT",
   paymentMethod: null,
   chequeBank: null,
@@ -286,6 +339,7 @@ export const asDepositReceipt = (repair) => {
   if (kind === "partial") {
     return {
       ...repair,
+      taxInvoice: null,
       isDeposit: true,
       depositKind: kind,
       depositDocTitle: terms.docTitle,
@@ -300,6 +354,7 @@ export const asDepositReceipt = (repair) => {
   }
   return {
     ...repair,
+    taxInvoice: null,
     isDeposit: true,
     depositKind: kind,
     depositDocTitle: terms.docTitle,
@@ -328,6 +383,10 @@ export const receiptDocTitle = (repair) => {
   if (repair?.isDeposit) return repair.depositDocTitle;
   if (repair?.status === "ESTIMATE") return "ใบเสนอราคา";
   if (repair?.status === "CREDIT") return "ใบส่งของ";
+  if (repair?.taxInvoice)
+    return isAbbreviatedTaxInvoice(repair)
+      ? ABBREVIATED_TAX_INVOICE_TITLE
+      : TAX_INVOICE_TITLE;
   return "ใบเสร็จรับเงิน";
 };
 
@@ -335,12 +394,15 @@ export const receiptDocTitle = (repair) => {
 export const receiptDocNo = (repair) => {
   if (repair?.status === "ESTIMATE") return repair.quotationNo || repair.id;
   if (repair?.status === "CREDIT") return repair.deliveryNo || repair.id;
-  return repair?.receiptNo || repair?.id;
+  if (repair?.taxInvoice) return repair.taxInvoice.number;
+  return repair?.receiptNo || repair?.jobNo || repair?.id;
 };
 
 // เลขชุดเดียวกับใบเสร็จ เปลี่ยนแค่คำนำหน้าเป็น JO (ต้องตรงกับ jobSheetNo ฝั่งเซิร์ฟเวอร์)
+// จดภาษีแล้วงานซ่อมมีเลข JO ของตัวเอง บิลก่อนจดใช้เลข RE เปลี่ยนคำนำหน้า
 export const jobSheetNo = (repair) =>
-  repair?.receiptNo ? repair.receiptNo.replace(/^RE-/, "JO-") : repair?.id;
+  repair?.jobNo ||
+  (repair?.receiptNo ? repair.receiptNo.replace(/^RE-/, "JO-") : repair?.id);
 
 // ต้องตรงกับ shortProvince ใน server/utils/receiptHtml.js
 export const shortProvince = (province) =>
@@ -352,6 +414,7 @@ export const shortProvince = (province) =>
 // ใบอื่นและใบเสร็จที่ยังไม่จ่าย (พิมพ์ให้ก่อนเก็บเงิน) ลงวันเปิดบิล พิมพ์ซ้ำกี่ครั้งก็ได้วันเดิม
 // (ต้องตรงกับ receiptDateOf ใน receiptHtml.js)
 export const receiptDateOf = (repair) => {
+  if (repair?.taxInvoice) return repair.taxInvoice.issuedAt;
   if (repair?.status === "PAID" && repair?.paidAt) return repair.paidAt;
   if (
     (repair?.status === "CREDIT" || repair?.status === "COMPLETED") &&
@@ -620,8 +683,10 @@ export const receiptSummaryOf = (repair, discountItems = []) => {
     };
   }
 
+  const tax = repair.taxInvoice;
   const above = [];
-  if (hasDiscount || deposit) {
+  // ใบกำกับภาษีมีแถวจำนวนเงินรวมก่อนหักมัดจำอยู่แล้ว ไม่ต้องมีรวมเป็นเงินซ้ำ
+  if (hasDiscount || (deposit && !tax)) {
     // ยอดในบิลหักส่วนลดไปแล้ว ยอดก่อนหักจึงต้องบวกกลับ (ส่วนลดเก็บเป็นเลขติดลบ)
     above.push({
       key: "subtotal",
@@ -638,6 +703,25 @@ export const receiptSummaryOf = (repair, discountItems = []) => {
       });
     }
   }
+  // ใบอย่างย่อไม่แยกภาษี กฎหมายให้บอกแค่ว่าราคารวมภาษีแล้ว ต่อท้ายจำนวนเงินตัวหนังสือ ไม่ต้องมีแถวแยก
+  const vatIncluded = !!tax && isAbbreviatedTaxInvoice(repair);
+  if (tax && !vatIncluded) {
+    above.push(
+      {
+        key: "vat-base",
+        label: "ราคาก่อน VAT",
+        amount: tax.baseAmount,
+      },
+      {
+        key: "vat",
+        label: `VAT ${Number(tax.vatRate)}%`,
+        amount: tax.vatAmount,
+      },
+    );
+    if (deposit) {
+      above.push({ key: "bill-total", label: "จำนวนเงินรวม", amount: total });
+    }
+  }
   if (deposit) {
     above.push({
       key: "deposit",
@@ -646,9 +730,12 @@ export const receiptSummaryOf = (repair, discountItems = []) => {
     });
   }
 
-  const sum = deposit
-    ? { label: "ยอดสุทธิ", amount: total - deposit }
-    : { label: "จำนวนเงินรวม", amount: total };
+  const sum = {
+    ...(deposit
+      ? { label: "ยอดสุทธิ", amount: total - deposit }
+      : { label: "จำนวนเงินรวม", amount: total }),
+    vatIncluded,
+  };
 
   const below = repair.isDeposit
     ? [
@@ -662,7 +749,14 @@ export const receiptSummaryOf = (repair, discountItems = []) => {
       ]
     : [];
 
-  return { above, sum, below, lines: above.length + 1 + below.length };
+  return {
+    above,
+    sum,
+    below,
+    lines: above.length + 1 + below.length,
+    // ใบกำกับภาษีเขียนสตางค์ทุกแถวสรุป
+    ...(tax ? { fixed: true } : {}),
+  };
 };
 const makeRoomForQr = (pages, linesOf, summaryRows, limit) => {
   const last = [...pages[pages.length - 1]];
@@ -739,6 +833,7 @@ const receiptOrder = (repair, items) => {
 // ใบเสร็จของบิลเครดิตที่จ่ายด้วยเช็ค มีบรรทัดเดียวอ้างใบส่งของ ยอดเท่ายอดบิล รายการดูได้จากใบส่งของ
 // (ต้องตรงกับ chequeNoteRow ใน receiptHtml.js)
 export const chequeNoteRow = (repair) =>
+  !repair?.taxInvoice &&
   repair?.status === "PAID" &&
   repair?.paymentMethod === "CHEQUE" &&
   repair?.deliveryNo
@@ -767,8 +862,9 @@ export const buildReceiptPages = (repair, { showBrand = true } = {}) => {
     0,
   );
   // ต้องตรงกับ receiptPagesHtml ฝั่งเซิร์ฟเวอร์
+  const rowsLimit = rowsLimitOf(repair);
   const lastPageLimit = hasPaymentQr(repair)
-    ? QR_PAGE_LINES
+    ? QR_PAGE_LINES - taxExtraLines(repair)
     : isCreditDocument(repair)
       ? // บรรทัดธนาคารมีสองบรรทัด แผ่นสุดท้ายจึงรับรายการได้น้อยลงหนึ่ง
         DELIVERY_PAGE_LINES -
@@ -777,12 +873,12 @@ export const buildReceiptPages = (repair, { showBrand = true } = {}) => {
       : null;
   const pages = lastPageLimit
     ? makeRoomForQr(
-        paginateRows(rows, linesOf),
+        paginateRows(rows, linesOf, rowsLimit),
         linesOf,
         receiptSummaryOf(repair, discountTotal ? discountItems : []).lines,
         lastPageLimit,
       )
-    : paginateRows(rows, linesOf);
+    : paginateRows(rows, linesOf, rowsLimit);
 
   return { pages, discountItems };
 };

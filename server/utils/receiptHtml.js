@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { bahtText } = require("./bahtText");
 const { oilUseItemNames } = require("./repairItemName");
+const { branchLabel } = require("./vat");
 
 // ต้องตรงกับ client/public/payment-qr.svg
 const PAYMENT_QR_SRC = `data:image/svg+xml;base64,${fs
@@ -46,11 +47,46 @@ const FONT_FACES = [
 const SHOP = {
   name: "ร้านมณเฑียรการยาง",
   address: "543 หมู่ที่ 5 ตำบลน้ำอ้อม อำเภอกันทรลักษ์ จังหวัดศรีสะเกษ 33110",
-  contact:
-    "โทร. 089-849-2861, 093-326-1705  เลขประจำตัวผู้เสียภาษี 3 33030032502 1",
+  phone: "โทร. 089-849-2861, 093-326-1705",
+  taxId: "เลขประจำตัวผู้เสียภาษี 3 3303 00325 02 1",
 };
+SHOP.contact = `${SHOP.phone}  ${SHOP.taxId}`;
 
 const MIN_ROWS = 10;
+
+// ใบกำกับภาษี: ชื่อใบ เลขที่ และวันที่มาจากใบที่ออก (repair.taxInvoice) ไม่ใช่เลขใบเสร็จของบิล
+// (ต้องตรงกับฝั่งหน้าเว็บ client/src/utils/receipt.js)
+const TAX_INVOICE_TITLE = "ใบเสร็จรับเงิน/ใบกำกับภาษี";
+const ABBREVIATED_TAX_INVOICE_TITLE = "ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ";
+// ใบอย่างย่อไม่ต้องมีผู้ซื้อและไม่แยกภาษี เขียนแค่ว่าราคารวมภาษีแล้ว
+const VAT_INCLUDED_TEXT = "(รวมภาษีมูลค่าเพิ่มแล้ว)";
+const isAbbreviatedTaxInvoice = (repair) =>
+  repair?.taxInvoice?.kind === "ABBREVIATED";
+const taxSubtitleOf = (repair) => {
+  const tax = repair?.taxInvoice;
+  if (!tax) return "";
+  return [tax.isCopy ? "(สำเนา)" : ""].filter(Boolean).join(" ");
+};
+// บรรทัดสาขาของร้านกับบรรทัดใต้ชื่อใบกินที่ตาราง แผ่นจึงรับรายการได้น้อยลง
+const taxExtraLines = (repair) =>
+  repair?.taxInvoice ? 1 + (taxSubtitleOf(repair) ? 1 : 0) : 0;
+const rowsLimitOf = (repair) => MIN_ROWS - taxExtraLines(repair);
+// ใบกำกับภาษีต้องบอกว่าผู้ขายเป็นสำนักงานใหญ่หรือสาขา นำหน้าที่อยู่ เพราะบรรทัดติดต่อเต็มกระดาษแล้ว
+const shopAddressOf = (repair) =>
+  repair?.taxInvoice ? `สำนักงานใหญ่ ${SHOP.address}` : SHOP.address;
+// (ต้องตรงกับ customerNameOf ฝั่งหน้าเว็บ)
+const customerNameOf = (repair) => {
+  const name = repair?.customer?.name || "";
+  if (
+    !name ||
+    !repair?.taxInvoice ||
+    isAbbreviatedTaxInvoice(repair) ||
+    !repair.customer?.taxId
+  )
+    return name;
+  const branch = branchLabel(repair.customer.branchCode);
+  return name.includes(branch) ? name : `${name} (${branch})`;
+};
 
 // ตรงกับฝั่งหน้าเว็บ ชื่อยาวตกเป็นสองบรรทัด ถ้านับทุกแถวเป็นหนึ่งแผ่นจะล้น
 // ประมาณบรรทัดจากความกว้างตัวอักษร (ช่องรายการกว้างราว 222 จุด) เผื่อไว้ราวหนึ่งในสิบ
@@ -219,8 +255,10 @@ const receiptSummaryOf = (repair, discountItems = []) => {
     };
   }
 
+  const tax = repair.taxInvoice;
   const above = [];
-  if (hasDiscount || deposit) {
+  // ใบกำกับภาษีมีแถวจำนวนเงินรวมก่อนหักมัดจำอยู่แล้ว ไม่ต้องมีรวมเป็นเงินซ้ำ
+  if (hasDiscount || (deposit && !tax)) {
     // ยอดในบิลหักส่วนลดไปแล้ว ยอดก่อนหักจึงต้องบวกกลับ (ส่วนลดเก็บเป็นเลขติดลบ)
     above.push({
       key: "subtotal",
@@ -237,6 +275,25 @@ const receiptSummaryOf = (repair, discountItems = []) => {
       });
     }
   }
+  // ใบอย่างย่อไม่แยกภาษี กฎหมายให้บอกแค่ว่าราคารวมภาษีแล้ว ต่อท้ายจำนวนเงินตัวหนังสือ ไม่ต้องมีแถวแยก
+  const vatIncluded = !!tax && isAbbreviatedTaxInvoice(repair);
+  if (tax && !vatIncluded) {
+    above.push(
+      {
+        key: "vat-base",
+        label: "ราคาก่อน VAT",
+        amount: tax.baseAmount,
+      },
+      {
+        key: "vat",
+        label: `VAT ${Number(tax.vatRate)}%`,
+        amount: tax.vatAmount,
+      },
+    );
+    if (deposit) {
+      above.push({ key: "bill-total", label: "จำนวนเงินรวม", amount: total });
+    }
+  }
   if (deposit) {
     above.push({
       key: "deposit",
@@ -245,9 +302,12 @@ const receiptSummaryOf = (repair, discountItems = []) => {
     });
   }
 
-  const sum = deposit
-    ? { label: "ยอดสุทธิ", amount: total - deposit }
-    : { label: "จำนวนเงินรวม", amount: total };
+  const sum = {
+    ...(deposit
+      ? { label: "ยอดสุทธิ", amount: total - deposit }
+      : { label: "จำนวนเงินรวม", amount: total }),
+    vatIncluded,
+  };
 
   const below = repair.isDeposit
     ? [
@@ -261,7 +321,14 @@ const receiptSummaryOf = (repair, discountItems = []) => {
       ]
     : [];
 
-  return { above, sum, below, lines: above.length + 1 + below.length };
+  return {
+    above,
+    sum,
+    below,
+    lines: above.length + 1 + below.length,
+    // ใบกำกับภาษีเขียนสตางค์ทุกแถวสรุป
+    ...(tax ? { fixed: true } : {}),
+  };
 };
 const makeRoomForQr = (pages, linesOf, summaryRows, limit) => {
   const last = [...pages[pages.length - 1]];
@@ -324,6 +391,7 @@ const asDepositReceipt = (repair) => {
   if (kind === "partial") {
     return {
       ...repair,
+      taxInvoice: null,
       isDeposit: true,
       depositKind: kind,
       depositDocTitle: terms.docTitle,
@@ -338,6 +406,7 @@ const asDepositReceipt = (repair) => {
   }
   return {
     ...repair,
+    taxInvoice: null,
     isDeposit: true,
     depositKind: kind,
     depositDocTitle: terms.docTitle,
@@ -381,18 +450,25 @@ const receiptDocTitle = (repair) => {
   if (repair.isDeposit) return repair.depositDocTitle;
   if (repair.status === "ESTIMATE") return "ใบเสนอราคา";
   if (repair.status === "CREDIT") return "ใบส่งของ";
+  if (repair.taxInvoice)
+    return isAbbreviatedTaxInvoice(repair)
+      ? ABBREVIATED_TAX_INVOICE_TITLE
+      : TAX_INVOICE_TITLE;
   return "ใบเสร็จรับเงิน";
 };
 
 const receiptDocNo = (repair) => {
   if (repair.status === "ESTIMATE") return repair.quotationNo || repair.id;
   if (repair.status === "CREDIT") return repair.deliveryNo || repair.id;
-  return repair.receiptNo || repair.id;
+  if (repair.taxInvoice) return repair.taxInvoice.number;
+  return repair.receiptNo || repair.jobNo || repair.id;
 };
 
 // ใบสั่งซ่อมใช้ตัวเลขชุดเดียวกับใบเสร็จ เปลี่ยนแค่คำนำหน้าเป็น JO (ต้องตรงกับ jobSheetNo ฝั่งหน้าเว็บ)
+// จดภาษีแล้วงานซ่อมมีเลข JO ของตัวเอง บิลก่อนจดใช้เลข RE เปลี่ยนคำนำหน้า
 const jobSheetNo = (repair) =>
-  repair.receiptNo ? repair.receiptNo.replace(/^RE-/, "JO-") : repair.id;
+  repair.jobNo ||
+  (repair.receiptNo ? repair.receiptNo.replace(/^RE-/, "JO-") : repair.id);
 
 // ใบส่งของ และใบเสร็จของบิลเครดิตที่มาจ่ายแล้ว (ต้องตรงกับ isCreditDocument ฝั่งหน้าเว็บ)
 const isCreditDocument = (repair) =>
@@ -453,6 +529,11 @@ const escapeHtml = (value) =>
 
 const formatMoney = (value) =>
   Number(value || 0).toLocaleString("th-TH", { maximumFractionDigits: 2 });
+const formatMoneyFixed = (value) =>
+  Number(value || 0).toLocaleString("th-TH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 // ของแถมคิดราคา 0 ในเล่มกระดาษร้านขีด - ไว้ ไม่ได้เขียนเลขศูนย์
 const formatAmount = (value) =>
@@ -597,6 +678,7 @@ const receiptOrder = (repair, items) => {
 
 // ใบเสร็จของบิลเครดิตที่จ่ายด้วยเช็ค มีบรรทัดเดียวอ้างใบส่งของ (ต้องตรงกับ chequeNoteRow ฝั่งหน้าเว็บ)
 const chequeNoteRow = (repair) =>
+  !repair.taxInvoice &&
   repair.status === "PAID" &&
   repair.paymentMethod === "CHEQUE" &&
   repair.deliveryNo
@@ -647,8 +729,9 @@ const receiptPages = (repair, { showBrand = true } = {}) => {
   const rowLines = (row) => estimateNameLines(rowName(row));
   // ใบส่งของไม่มี QR แต่มีแถววิธีจ่ายเงินกับบรรทัดต้นฉบับ/สำเนาใต้ชื่อใบ แผ่นสุดท้ายจึงรับได้จำกัดเหมือนกัน
   const showPaymentQr = hasPaymentQr(repair);
+  const rowsLimit = rowsLimitOf(repair);
   const lastPageLimit = showPaymentQr
-    ? QR_PAGE_LINES
+    ? QR_PAGE_LINES - taxExtraLines(repair)
     : isCreditDocument(repair)
       ? // บรรทัดธนาคารมีสองบรรทัด แผ่นสุดท้ายจึงรับรายการได้น้อยลงหนึ่ง
         DELIVERY_PAGE_LINES -
@@ -657,17 +740,18 @@ const receiptPages = (repair, { showBrand = true } = {}) => {
       : null;
   const pages = lastPageLimit
     ? makeRoomForQr(
-        paginateRows(rows, rowLines),
+        paginateRows(rows, rowLines, rowsLimit),
         rowLines,
         receiptSummaryOf(repair, discountTotal ? discountItems : []).lines,
         lastPageLimit,
       )
-    : paginateRows(rows, rowLines);
+    : paginateRows(rows, rowLines, rowsLimit);
   return { pages, discountItems, discountTotal, rowName, rowLines };
 };
 
 // ใบเสร็จที่รับเงินแล้วลงวันที่รับเงิน ใบส่งของและใบเสร็จที่ซ่อมเสร็จแต่ยังไม่จ่ายลงวันที่ซ่อมเสร็จ ใบอื่นลงวันเปิดบิล (ต้องตรงกับ receiptDateOf ฝั่งหน้าเว็บ)
 const receiptDateOf = (repair) => {
+  if (repair.taxInvoice) return repair.taxInvoice.issuedAt;
   if (repair.status === "PAID" && repair.paidAt) return repair.paidAt;
   if (
     (repair.status === "CREDIT" || repair.status === "COMPLETED") &&
@@ -747,22 +831,28 @@ const receiptPagesHtml = (
       : index === 0
         ? `<td colspan="2" rowspan="${summary.below.length}" class="blank due-note"><div>กรุณาชำระส่วนที่เหลือภายในวันที่ <b>${escapeHtml(dueDateText)}</b></div><div>หากเกินกำหนด ขอสงวนสิทธิ์<b>ไม่คืนเงินมัดจำทุกกรณี</b></div></td>`
         : "";
-  const summaryRowHtml = (row, index, rows) => `<tr>
+  const money = summary.fixed ? formatMoneyFixed : formatMoney;
+  // ชื่อแถวภาษียาวเกินช่องราคาต่อหน่วย เขียนชิดขวาบนที่ว่างแทน (ต้องตรงกับ ReceiptPaper)
+  const summaryRowHtml = (row, index, rows) =>
+    `<tr>
         ${rows === summary.below ? belowLeftHtml(index) : '<td colspan="2" class="blank"></td>'}
         <td class="c">${escapeHtml(row.label)}</td>
-        <td class="r"${row.bold ? ' style="font-weight:600"' : ""}>${formatMoney(row.amount)}</td>
+        <td class="r"${row.bold ? ' style="font-weight:600"' : ""}>${money(row.amount)}</td>
       </tr>`;
   const summaryHtml = `${summary.above.map(summaryRowHtml).join("")}
       <tr class="sum">
-        <td colspan="2">จำนวนเงินรวมทั้งสิ้น <span class="sum-text">${escapeHtml(bahtText(summary.sum.amount))}</span></td>
+        <td colspan="2">จำนวนเงินรวมทั้งสิ้น <span class="sum-text">${escapeHtml(bahtText(summary.sum.amount))}</span>${summary.sum.vatIncluded ? ` ${VAT_INCLUDED_TEXT}` : ""}</td>
         <td class="c">${summary.sum.label}</td>
-        <td class="r" style="font-weight:600;font-size:13pt">${formatMoney(summary.sum.amount)}</td>
+        <td class="r" style="font-weight:600;font-size:13pt">${money(summary.sum.amount)}</td>
       </tr>${summary.below.map(summaryRowHtml).join("")}`;
 
   // ปิดข้อมูลลูกค้า = เว้นช่องไว้ ไม่เอาบรรทัดออก (ต้องตรงกับ ReceiptPaper ฝั่งหน้าเว็บ)
   const phone = showCustomer ? formatPhone(repair.customer?.phoneNumber) : "";
+  const customerValue = (value) =>
+    showCustomer ? escapeHtml(value || "") : "";
+  // ทุกแบบใช้บรรทัดเดียวกัน สาขาของผู้ซื้อต่อท้ายชื่อ
   const customerFields = `<p>ชื่อลูกค้า<span class="dotted v cut">${
-    showCustomer ? escapeHtml(repair.customer?.name || "") : ""
+    showCustomer ? escapeHtml(customerNameOf(repair)) : ""
   }</span></p>
     <p>ที่อยู่<span class="dotted v">${
       showCustomer ? escapeHtml(repair.customer?.address || "") : ""
@@ -776,7 +866,7 @@ const receiptPagesHtml = (
     const usedLines = pageRows.reduce((sum, row) => sum + rowLines(row), 0);
     const blankRows = Math.max(
       0,
-      MIN_ROWS - usedLines - (isLastPage ? summaryRows : 0),
+      rowsLimitOf(repair) - usedLines - (isLastPage ? summaryRows : 0),
     );
     const emptyRows = Array.from({ length: blankRows })
       .map(() => "<tr><td></td><td></td><td></td><td></td></tr>")
@@ -795,12 +885,13 @@ const receiptPagesHtml = (
     <div class="title">
       <div class="doc">${docTitle}${repair.isCancelled ? " (ยกเลิก)" : ""}</div>
       ${copyLabel ? `<div class="copy">(${copyLabel})</div>` : ""}
+      ${taxSubtitleOf(repair) ? `<div class="copy">${escapeHtml(taxSubtitleOf(repair))}</div>` : ""}
       <div class="shop">${SHOP.name}</div>
     </div>
     <p class="side">เลขที่<span class="dotted" style="min-width:42px;text-align:center;font-weight:600">${receiptNo}</span></p>
   </div>
 
-  <p class="center" style="margin:2px 0 0">${SHOP.address}</p>
+  <p class="center" style="margin:2px 0 0">${shopAddressOf(repair)}</p>
   <p class="center" style="margin:0">${SHOP.contact}</p>
 
   <div class="date-row">
@@ -1032,6 +1123,7 @@ const asDeliveryNote = (repair) =>
   repair.status === "PAID" && repair.deliveryNo
     ? {
         ...repair,
+        taxInvoice: null,
         status: "CREDIT",
         paymentMethod: null,
         chequeBank: null,
@@ -1699,6 +1791,11 @@ module.exports = {
     billSheets,
     billItemRows,
     receiptDateOf,
+    taxSubtitleOf,
+    rowsLimitOf,
+    shopAddressOf,
+    customerNameOf,
+    isAbbreviatedTaxInvoice,
     jobSheetPages: (repair) =>
       jobSheetPages(repair, ({ item, sideLabel }) =>
         sideLabel ? `${workName(item)} (${sideLabel})` : workName(item),

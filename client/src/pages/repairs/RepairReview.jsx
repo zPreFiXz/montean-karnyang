@@ -16,6 +16,7 @@ import FormButton from "@/components/forms/FormButton";
 import RepairItemCard from "@/components/cards/RepairItemCard";
 import { formatPhone, getProvinceName } from "@/utils/formats";
 import { createRepair, updateRepair } from "@/api/repair";
+import { branchLabel } from "@/utils/vat";
 import { clearAllDrafts } from "@/utils/repairDraft";
 import { toast } from "sonner";
 import { focusFirstInvalid } from "@/utils/formErrors";
@@ -169,20 +170,25 @@ const RepairReview = () => {
           : "ขายและรับเงิน"
       : "สร้างงานซ่อม";
 
-  const handleConfirmRepair = async () => {
+  const handleConfirmRepair = () => {
     if (isSale && !paymentMethod) {
       const errs = { paymentMethod: { message: "กรุณาเลือกวิธีชำระเงิน" } };
       setPaymentErrors(errs);
       focusFirstInvalid(errs);
       return;
     }
+    saveRepair();
+  };
 
+  const saveRepair = async () => {
     setIsSubmitting(true);
     try {
       const repair = {
         name: repairData.name,
         address: repairData.address,
         taxId: repairData.taxId,
+        // สาขามีความหมายเฉพาะผู้ซื้อที่มีเลขผู้เสียภาษี ว่าง = สำนักงานใหญ่
+        branchCode: repairData.taxId ? repairData.branchCode || "" : "",
         phoneNumber: repairData.phoneNumber,
         brand: repairData.brand,
         model: repairData.model,
@@ -430,6 +436,16 @@ const RepairReview = () => {
                       </p>
                       <p className="text-normal ml-auto text-lg font-semibold text-nowrap md:text-xl">
                         {repairData.taxId}
+                      </p>
+                    </div>
+                  )}
+                  {repairData.taxId && (
+                    <div className="flex justify-between">
+                      <p className="text-subtle-dark text-lg font-medium md:text-xl">
+                        สาขา:
+                      </p>
+                      <p className="text-normal text-lg font-semibold md:text-xl">
+                        {branchLabel(repairData.branchCode)}
                       </p>
                     </div>
                   )}

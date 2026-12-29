@@ -49,6 +49,7 @@ export const printRepairReceipt = async (id, options = {}) => {
     docType = "receipt",
     copyChoice = "both",
     depositNote,
+    taxKind,
   } = options;
   return await apiClient.post(`/repairs/${id}/print`, {
     showCustomer,
@@ -57,6 +58,8 @@ export const printRepairReceipt = async (id, options = {}) => {
     copyChoice,
     // ไม่ส่งมา = ไม่ได้อยู่ที่ใบรับเงินมัดจำ ข้อความที่บันทึกไว้ไม่เปลี่ยน
     depositNote,
+    // ไม่ส่งมา = ชนิดเดิมของใบกำกับภาษี
+    taxKind,
   });
 };
 
@@ -68,6 +71,7 @@ export const renderRepairImages = async (id, options = {}) => {
     docType = "receipt",
     copyChoice = "original",
     depositNote,
+    taxKind,
   } = options;
   return await apiClient.post(`/repairs/${id}/image`, {
     showCustomer,
@@ -76,6 +80,8 @@ export const renderRepairImages = async (id, options = {}) => {
     copyChoice,
     // ไม่ส่งมา = ไม่ได้อยู่ที่ใบรับเงินมัดจำ ข้อความที่บันทึกไว้ไม่เปลี่ยน
     depositNote,
+    // ไม่ส่งมา = ชนิดเดิมของใบกำกับภาษี
+    taxKind,
   });
 };
 
