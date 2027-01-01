@@ -14,7 +14,7 @@ export const partLine = ({
   id = 1,
   stockQuantity = 10,
 } = {}) => ({
-  itemName: itemName ?? [brand, name].filter(Boolean).join(" "),
+  name: itemName ?? [brand, name].filter(Boolean).join(" "),
   unitPrice,
   quantity,
   side,
@@ -38,7 +38,7 @@ export const serviceLine = ({
   itemName,
   id = 900,
 } = {}) => ({
-  itemName: itemName ?? name,
+  name: itemName ?? name,
   unitPrice,
   quantity,
   side: null,

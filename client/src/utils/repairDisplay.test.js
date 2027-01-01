@@ -12,8 +12,8 @@ describe("หัวการ์ดงานบริการ", () => {
     expect(
       getRepairTitle(
         serviceBill([
-          { itemName: "ปะยาง", partId: null },
-          { itemName: "จุ๊บลม", partId: null },
+          { name: "ปะยาง", partId: null },
+          { name: "จุ๊บลม", partId: null },
         ]),
       ),
     ).toBe("ปะยาง + จุ๊บลม");
@@ -23,8 +23,8 @@ describe("หัวการ์ดงานบริการ", () => {
     expect(
       getRepairTitle(
         serviceBill([
-          { itemName: "BRIDGESTONE 215/70R15 DURAVIS R611", partId: 12 },
-          { itemName: "จุ๊บลม", partId: null },
+          { name: "BRIDGESTONE 215/70R15 DURAVIS R611", partId: 12 },
+          { name: "จุ๊บลม", partId: null },
         ]),
       ),
     ).toBe("งานบริการ");

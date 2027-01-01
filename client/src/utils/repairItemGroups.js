@@ -9,7 +9,7 @@ const keyOf = (item) =>
     item.partId ?? item.serviceId ?? item.id ?? "",
     item.partNumber ?? "",
     item.brand ?? "",
-    item.itemName ?? item.name ?? "",
+    item.name ?? "",
     item.unitPrice ?? item.sellingPrice ?? "",
   ].join("|");
 

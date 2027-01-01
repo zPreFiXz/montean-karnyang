@@ -54,15 +54,15 @@ export const repairToForm = (repair) => {
       // ชื่อที่ระบบประกอบมีชื่อในคลังอยู่ข้างในเสมอ ถ้าไม่มีแปลว่าถูกพิมพ์ทับ ต้องยกชื่อจากบิลกลับมา
       // น้ำมันที่เลือกงานไว้ต้องยกชื่อเต็มกลับมาด้วย ไม่งั้นงานที่เลือกจะหาย
       const hasCustomName =
-        (!!ri.part.name && !String(ri.itemName || "").includes(ri.part.name)) ||
-        (isMultiUseOil(ri.part) && !!ri.itemName);
+        (!!ri.part.name && !String(ri.name || "").includes(ri.part.name)) ||
+        (isMultiUseOil(ri.part) && !!ri.name);
 
       return {
         id: ri.part.id,
         partNumber: ri.part.partNumber,
         // ยี่ห้อต้องคงไว้ เพราะการนับสต็อกคืนใช้ตรวจว่าเป็นอะไหล่จริง
         brand: ri.part.brand || "",
-        name: hasCustomName ? ri.itemName : ri.part.name || "",
+        name: hasCustomName ? ri.name : ri.part.name || "",
         hasCustomName,
         sellingPrice: Number(ri.unitPrice),
         // สต็อกดิบ หน้ากรอกจะบวกของที่บิลนี้เบิกไปคืนเอง (ดู restoredStockMap)
@@ -83,7 +83,7 @@ export const repairToForm = (repair) => {
       id: ri.service?.id,
       brand: "",
       // ชื่อที่บันทึกไว้มาก่อน เพราะบริการอย่างค่าแรงพิมพ์ชื่อเองได้
-      name: ri.itemName || ri.service?.name || "",
+      name: ri.name || ri.service?.name || "",
       // ชื่อบนบรรทัดถูกพิมพ์ทับไปแล้ว ดูจากชื่อบริการต้นทางว่าเป็นบรรทัดอะไหล่ไหม
       isPartLine: isPartLikeItem(ri),
       isTradeInLine: isTradeInItem(ri),

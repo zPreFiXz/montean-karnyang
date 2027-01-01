@@ -69,9 +69,9 @@ describe("งานที่เลือกได้ตอนหยิบน้�
   });
 
   it("น้ำมันเกียร์กับเฟืองท้ายนับเป็นน้ำมันเกียร์", () => {
-    expect(
-      isGearOilItem({ itemName: "VALVOLINE น้ำมันเฟืองท้าย (80W90)" }),
-    ).toBe(true);
+    expect(isGearOilItem({ name: "VALVOLINE น้ำมันเฟืองท้าย (80W90)" })).toBe(
+      true,
+    );
   });
 
   it("ขนาดอ่านจากวงเล็บ น้ำมันขวดลิตรนับเป็น 1L", () => {

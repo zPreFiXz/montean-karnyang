@@ -9,7 +9,6 @@ import {
   VAT_INCLUDED_TEXT,
   rowsLimitOf,
   shopAddressOf,
-  taxSubtitleOf,
   depositDueDateText,
   receiptSummaryOf,
   formatAmount,
@@ -61,7 +60,6 @@ const ReceiptPaper = ({
   );
   const blankRows = Math.max(0, rowsLimitOf(repair) - usedLines - summaryRows);
   const money = summary.fixed ? formatMoneyFixed : formatMoney;
-  const taxSubtitle = taxSubtitleOf(repair);
   // ชื่อส่วนลดพิมพ์เองได้ยาวเท่าไรก็ได้ ให้ตัดขึ้นบรรทัดใหม่ แถวอื่นเป็นคำสั้นที่ระบบตั้ง
   const dueDateText = depositDueDateText(repair);
   // แถวแรกใต้ยอดรวมกินที่ว่างฝั่งซ้ายของทุกแถว (ต้องตรงกับ due-note ใน receiptHtml.js)
@@ -123,7 +121,6 @@ const ReceiptPaper = ({
               {repair.isCancelled && " (ยกเลิก)"}
             </p>
             {copyLabel && <p>({copyLabel})</p>}
-            {taxSubtitle && <p>{taxSubtitle}</p>}
             <p className="text-[17pt] font-semibold">{SHOP.name}</p>
           </div>
           <p className="flex items-end justify-end gap-1 whitespace-nowrap">

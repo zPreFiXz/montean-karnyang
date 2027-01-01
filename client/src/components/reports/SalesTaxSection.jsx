@@ -39,11 +39,11 @@ const downloadSalesTaxCsv = (invoices, month) => {
       isAbbreviated(invoice) ? "อย่างย่อ" : "เต็มรูป",
       buyerOf(invoice),
       invoice.buyerTaxId || "",
-      invoice.buyerTaxId ? branchLabel(invoice.buyerBranch) : "",
+      invoice.buyerTaxId ? branchLabel(invoice.buyerBranchCode) : "",
       isCancelled ? "0.00" : invoice.baseAmount.toFixed(2),
       isCancelled ? "0.00" : invoice.vatAmount.toFixed(2),
       isCancelled ? "0.00" : invoice.totalAmount.toFixed(2),
-      isCancelled ? `ยกเลิก (${invoice.cancelReason || ""})` : "",
+      isCancelled ? "ยกเลิก" : "",
     ];
   });
   downloadCsv([header, ...rows], `sales-tax-${month}.csv`);

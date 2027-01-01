@@ -61,10 +61,10 @@ const latestTaxInvoice = (db, repairId) =>
     orderBy: { id: "desc" },
   });
 
-const cancelTaxInvoice = (tx, invoice, reason) =>
+const cancelTaxInvoice = (tx, invoice) =>
   tx.taxInvoice.update({
     where: { id: invoice.id },
-    data: { cancelledAt: new Date(), cancelReason: reason },
+    data: { cancelledAt: new Date() },
   });
 
 // ข้อมูลที่ใบเสร็จต้องใช้วาดใบกำกับภาษี (ต้องตรงกับที่ client/src/utils/receipt.js อ่าน)
@@ -75,13 +75,12 @@ const taxInvoiceView = (invoice, extra = {}) => ({
   vatRate: Number(invoice.vatRate),
   baseAmount: Number(invoice.baseAmount),
   vatAmount: Number(invoice.vatAmount),
-  isCopy: invoice.printCount > 0,
   ...extra,
 });
 
-const cancelActiveTaxInvoice = async (tx, repairId, reason) => {
+const cancelActiveTaxInvoice = async (tx, repairId) => {
   const active = await activeTaxInvoice(tx, repairId);
-  if (active) await cancelTaxInvoice(tx, active, reason);
+  if (active) await cancelTaxInvoice(tx, active);
 };
 
 // ข้อมูลบนใบตามบิลตอนนี้ repair ต้องมีข้อมูลตาม TAX_REPAIR_INCLUDE
@@ -96,7 +95,7 @@ const taxInvoiceContent = (repair, setting, kind) => {
     buyerName: isFull ? customer.name.trim() : null,
     buyerAddress: isFull ? customer.address.trim() : null,
     buyerTaxId: isFull ? customer.taxId || null : null,
-    buyerBranch:
+    buyerBranchCode:
       isFull && customer.taxId ? customer.branchCode || HEAD_OFFICE : null,
     totalAmount: total,
     ...vatBreakdown(total, vatRate),
@@ -142,11 +141,6 @@ const ensureTaxInvoice = async (
       data: {
         ...content,
         cancelledAt: null,
-        cancelReason: null,
-        // ข้อมูลบนใบเปลี่ยน ใบที่พิมพ์ครั้งถัดไปคือต้นฉบับใบใหม่
-        ...(current.contentHash !== content.contentHash || current.kind !== kind
-          ? { printCount: 0 }
-          : {}),
       },
     });
   }
@@ -204,7 +198,7 @@ const issueTaxInvoiceOnPaid = async (tx, repairId, now = new Date()) => {
 const taxInvoiceForView = async (db, repair, now = new Date()) => {
   if (repair.status === "CANCELLED") {
     const latest = await latestTaxInvoice(db, repair.id);
-    return latest ? taxInvoiceView(latest, { isCopy: false }) : null;
+    return latest ? taxInvoiceView(latest) : null;
   }
   if (!TAX_STATUSES.includes(repair.status)) return null;
 
@@ -227,7 +221,6 @@ const taxInvoiceForView = async (db, repair, now = new Date()) => {
     issuedAt: previous?.issuedAt ?? now,
     vatRate,
     ...vatBreakdown(repair.totalPrice, vatRate),
-    isCopy: false,
     isPreview: true,
     needsBuyer: !kind,
     canChooseKind,

@@ -91,8 +91,8 @@ exports.repairSchema = z
             partId: z.number().optional(),
             serviceId: z.number().optional(),
             unitPrice: z.coerce.number(),
-            itemName: z.string().max(191).optional(),
-            itemUnit: z.string().trim().max(20).optional(),
+            name: z.string().max(191).optional(),
+            unit: z.string().trim().max(20).optional(),
             // ตั้งศูนย์ฟรีที่ค้างไว้ / ใช้สิทธิ์ที่ค้างจากบิลไหน (ตรวจต่อใน repairAlignment.js)
             alignmentDeferred: z.boolean().optional(),
             alignmentFromRepairId: z.number().int().positive().optional(),
@@ -177,7 +177,10 @@ exports.partSchema = z
     tireLots: z
       .array(
         z.object({
-          dotCode: z.string().min(1, "กรุณากรอกสัปดาห์/ปีผลิต"),
+          dotCode: z
+            .string()
+            .min(1, "กรุณากรอกสัปดาห์/ปีผลิต")
+            .max(10, "สัปดาห์/ปีผลิตยาวเกิน 10 ตัวอักษร"),
           quantity: z.coerce
             .number()
             .int("จำนวนต้องเป็นจำนวนเต็ม")
@@ -383,7 +386,10 @@ exports.updatePartStockSchema = z
     lots: z
       .array(
         z.object({
-          dotCode: z.string().min(1, "กรุณากรอกสัปดาห์/ปีผลิต"),
+          dotCode: z
+            .string()
+            .min(1, "กรุณากรอกสัปดาห์/ปีผลิต")
+            .max(10, "สัปดาห์/ปีผลิตยาวเกิน 10 ตัวอักษร"),
           quantity: z.coerce.number().min(1, "จำนวนต้องมากกว่า 0"),
         }),
       )
@@ -501,7 +507,7 @@ exports.purchaseTaxInvoiceSchema = z
       .regex(/^[0-9]{13}$/, "กรุณากรอกเลขประจำตัวผู้เสียภาษีอากร 13 หลัก")
       .refine(isValidTaxId, "เลขประจำตัวผู้เสียภาษีอากรไม่ถูกต้อง"),
     // ว่าง = สำนักงานใหญ่
-    sellerBranch: z.preprocess(
+    sellerBranchCode: z.preprocess(
       (v) => (v === "" || v == null || v === "00000" ? null : v),
       z
         .string()

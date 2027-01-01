@@ -76,10 +76,10 @@ const taxContentHash = (repair) => {
     items: [...(repair.repairItems || [])]
       .sort((a, b) => a.id - b.id)
       .map((item) => [
-        item.itemName,
+        item.name,
         Number(item.quantity),
         Number(item.unitPrice),
-        item.itemUnit || "",
+        item.unit || "",
         item.side || "",
         item.partId || null,
         item.serviceId || null,

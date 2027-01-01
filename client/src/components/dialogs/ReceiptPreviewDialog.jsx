@@ -114,7 +114,7 @@ const ReceiptPreviewDialog = ({
   open,
   onOpenChange,
   onDepositNoteSaved,
-  // พิมพ์หรือบันทึกรูปใบกำกับภาษีแล้ว หน้าบิลดึงเลขที่ออกกับสถานะสำเนามาใหม่
+  // พิมพ์หรือบันทึกรูปใบกำกับภาษีแล้ว หน้าบิลดึงเลขที่ออกมาใหม่
   onPrinted,
 }) => {
   const repair = asIssued(rawRepair);

@@ -10,7 +10,7 @@ const valid = {
   number: "IV6912-0045",
   sellerName: "บริษัท ยางดี จำกัด",
   sellerTaxId: "0105550123451",
-  sellerBranch: "",
+  sellerBranchCode: "",
   baseAmount: "1121.50",
   vatAmount: "78.50",
 };
@@ -21,17 +21,17 @@ const issuesOf = (patch) =>
 
 test("ใบกำกับภาษีซื้อ: สำนักงานใหญ่เก็บเป็น null จำนวนเงินเป็นตัวเลข", () => {
   const data = purchaseTaxInvoiceSchema.parse(valid);
-  assert.equal(data.sellerBranch, null);
+  assert.equal(data.sellerBranchCode, null);
   assert.equal(data.baseAmount, 1121.5);
   assert.equal(data.vatAmount, 78.5);
   assert.equal(
-    purchaseTaxInvoiceSchema.parse({ ...valid, sellerBranch: "00000" })
-      .sellerBranch,
+    purchaseTaxInvoiceSchema.parse({ ...valid, sellerBranchCode: "00000" })
+      .sellerBranchCode,
     null,
   );
   assert.equal(
-    purchaseTaxInvoiceSchema.parse({ ...valid, sellerBranch: "00002" })
-      .sellerBranch,
+    purchaseTaxInvoiceSchema.parse({ ...valid, sellerBranchCode: "00002" })
+      .sellerBranchCode,
     "00002",
   );
 });
@@ -53,8 +53,8 @@ test("ใบกำกับภาษีซื้อ: ตรวจเลขผู
   assert.deepEqual(issuesOf({ sellerTaxId: "0105550123452" }), [
     "sellerTaxId: เลขประจำตัวผู้เสียภาษีอากรไม่ถูกต้อง",
   ]);
-  assert.deepEqual(issuesOf({ sellerBranch: "12" }), [
-    "sellerBranch: กรุณากรอกรหัสสาขา 5 หลัก",
+  assert.deepEqual(issuesOf({ sellerBranchCode: "12" }), [
+    "sellerBranchCode: กรุณากรอกรหัสสาขา 5 หลัก",
   ]);
   assert.deepEqual(issuesOf({ baseAmount: "0" }), [
     "baseAmount: มูลค่าสินค้าหรือบริการต้องมากกว่า 0",

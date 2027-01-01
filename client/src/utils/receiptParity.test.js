@@ -21,7 +21,6 @@ import {
   asDeliveryNote,
   rowsLimitOf,
   shopAddressOf,
-  taxSubtitleOf,
   customerNameOf,
 } from "@/utils/receipt";
 import { partLine, repairWith, serviceLine } from "@/test/fixtures";
@@ -264,7 +263,7 @@ describe("ใบวางบิลร้านค้าที่มีอะไ�
 // ใบวางบิลแบบแสดงรายการอะไหล่ แถวละรายการ ตัวอย่างบนจอต้องแบ่งแผ่นและเขียนแถวเหมือนใบที่พิมพ์
 describe("ใบวางบิลแบบแสดงรายการอะไหล่ตรงกันทั้งสองฝั่ง", () => {
   const line = (itemName, quantity, unitPrice, extra = {}) => ({
-    itemName,
+    name: itemName,
     quantity,
     unitPrice,
     ...extra,
@@ -394,45 +393,35 @@ describe("ใบกำกับภาษีตรงกันทั้งสอ�
   const issuedAt = "2027-01-15T04:00:00.000Z";
   const taxBills = [];
   for (const count of [1, 6, 7, 8, 9, 10, 16]) {
-    for (const meta of [
-      {},
-      { isCopy: true },
-      { replacesNo: "RE-7001-0009" },
-      { isCopy: true, replacesNo: "RE-7001-0009" },
-    ]) {
-      const items = Array.from({ length: count }, (_, i) => {
-        const [name, categoryName, brand] = names[i % names.length];
-        return partLine({ id: i + 1, name, categoryName, brand });
-      });
-      if (count % 2 === 0)
-        items.push(serviceLine({ name: "ส่วนลด", unitPrice: -50 }));
-      taxBills.push(
-        repairWith(items, {
-          status: count % 3 === 0 ? "COMPLETED" : "PAID",
-          // บิลเครดิตที่จ่ายด้วยเช็ค ใบกำกับภาษียังต้องมีรายการครบ ไม่ใช่บรรทัดอ้างใบส่งของ
-          deliveryNo: count === 7 ? "DO-7001-0001" : null,
-          paymentMethod: count === 7 ? "CHEQUE" : "CASH",
-          depositAmount: count === 8 ? 500 : null,
-          depositPaidAt: "2027-01-10T03:00:00.000Z",
-          customer: {
-            name: "บริษัท ศรีสะเกษขนส่ง จำกัด",
-            address: "99 ถนนกสิกรรม",
-            taxId: "0105550123451",
-            branchCode: count === 9 ? "00002" : null,
-          },
-          taxInvoice: {
-            number: "RE-7001-0013",
-            issuedAt,
-            vatRate: 7,
-            baseAmount: 6495.33,
-            vatAmount: 454.67,
-            replacesNo: null,
-            isCopy: false,
-            ...meta,
-          },
-        }),
-      );
-    }
+    const items = Array.from({ length: count }, (_, i) => {
+      const [name, categoryName, brand] = names[i % names.length];
+      return partLine({ id: i + 1, name, categoryName, brand });
+    });
+    if (count % 2 === 0)
+      items.push(serviceLine({ name: "ส่วนลด", unitPrice: -50 }));
+    taxBills.push(
+      repairWith(items, {
+        status: count % 3 === 0 ? "COMPLETED" : "PAID",
+        // บิลเครดิตที่จ่ายด้วยเช็ค ใบกำกับภาษียังต้องมีรายการครบ ไม่ใช่บรรทัดอ้างใบส่งของ
+        deliveryNo: count === 7 ? "DO-7001-0001" : null,
+        paymentMethod: count === 7 ? "CHEQUE" : "CASH",
+        depositAmount: count === 8 ? 500 : null,
+        depositPaidAt: "2027-01-10T03:00:00.000Z",
+        customer: {
+          name: "บริษัท ศรีสะเกษขนส่ง จำกัด",
+          address: "99 ถนนกสิกรรม",
+          taxId: "0105550123451",
+          branchCode: count === 9 ? "00002" : null,
+        },
+        taxInvoice: {
+          number: "RE-7001-0013",
+          issuedAt,
+          vatRate: 7,
+          baseAmount: 6495.33,
+          vatAmount: 454.67,
+        },
+      }),
+    );
   }
 
   it.each(taxBills.map((b, i) => [i, b]))("ใบกำกับภาษีชุดที่ %i", (_, raw) => {
@@ -444,7 +433,6 @@ describe("ใบกำกับภาษีตรงกันทั้งสอ�
     expect(server.receiptDocNo(serverBill)).toBe(receiptDocNo(client));
     expect(receiptDateOf(client)).toBe(issuedAt);
     expect(server.receiptDateOf(serverBill)).toBe(issuedAt);
-    expect(taxSubtitleOf(client)).toBe(server.taxSubtitleOf(serverBill));
     expect(rowsLimitOf(client)).toBe(server.rowsLimitOf(serverBill));
 
     for (const showBrand of [true, false]) {
@@ -489,8 +477,6 @@ describe("ใบกำกับภาษีอย่างย่อตรงก�
           vatRate: 7,
           baseAmount: 1121.5,
           vatAmount: 78.5,
-          replacesNo: count === 12 ? "RE-7001-0002" : null,
-          isCopy: count === 7,
         },
       },
     ),

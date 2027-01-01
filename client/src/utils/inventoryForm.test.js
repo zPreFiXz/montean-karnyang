@@ -40,7 +40,7 @@ describe("แปลงรายการในคลังเป็นค่า�
     const values = itemToFormValues({
       type: "service",
       name: "ตั้งลูกปืนล้อ",
-      price: 300,
+      sellingPrice: 300,
       unit: null,
       attributes: { perSide: true },
       category: { name: "บริการ" },

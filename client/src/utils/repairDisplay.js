@@ -42,7 +42,7 @@ const CARD_TITLE_SERVICES = [
 // ค่าเดินทางที่บวกเพิ่ม ไม่ใช่ชื่องาน
 const isTravelFeeName = (name) => name.includes("นอกสถานที่");
 
-// อ่านจาก itemName ที่บันทึกไว้ เพราะชื่อในคลังถูกแก้ทีหลังได้
+// อ่านจาก name ที่บันทึกไว้ เพราะชื่อในคลังถูกแก้ทีหลังได้
 const getServiceTitle = (repair) => {
   const items = repair?.repairItems || [];
 
@@ -51,7 +51,7 @@ const getServiceTitle = (repair) => {
 
   const names = items
     .filter((item) => !item?.partId)
-    .map((item) => (item?.itemName || "").trim())
+    .map((item) => (item?.name || "").trim())
     .filter(Boolean);
 
   const works = [...new Set(names)].filter((name) => !isTravelFeeName(name));

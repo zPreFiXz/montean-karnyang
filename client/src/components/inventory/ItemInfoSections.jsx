@@ -138,7 +138,7 @@ const ItemInfoSections = ({
                     {item.stockQuantity} {item.unit}
                   </InfoRow>
                   <InfoRow label="สต็อกขั้นต่ำ:">
-                    {item.minStockLevel} {item.unit}
+                    {formatQuantity(item.minStockLevel)} {item.unit}
                   </InfoRow>
                 </>
               )}

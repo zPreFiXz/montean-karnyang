@@ -49,14 +49,13 @@ exports.getSalesTaxReport = async (req, res) => {
       repairId: true,
       buyerName: true,
       buyerTaxId: true,
-      buyerBranch: true,
+      buyerBranchCode: true,
       totalAmount: true,
       baseAmount: true,
       vatAmount: true,
       vatRate: true,
       kind: true,
       cancelledAt: true,
-      cancelReason: true,
     },
   });
 

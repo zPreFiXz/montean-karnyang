@@ -20,7 +20,7 @@ export const itemToFormValues = (item) => {
     return {
       ...base,
       name: item.name,
-      price: item.price,
+      price: item.sellingPrice,
       unit: item.unit || "",
       groupName: item.groupName || "",
       suspensionType: toSideOptionId(item.attributes),

@@ -62,14 +62,8 @@ const ABBREVIATED_TAX_INVOICE_TITLE = "ใบเสร็จรับเงิ�
 const VAT_INCLUDED_TEXT = "(รวมภาษีมูลค่าเพิ่มแล้ว)";
 const isAbbreviatedTaxInvoice = (repair) =>
   repair?.taxInvoice?.kind === "ABBREVIATED";
-const taxSubtitleOf = (repair) => {
-  const tax = repair?.taxInvoice;
-  if (!tax) return "";
-  return [tax.isCopy ? "(สำเนา)" : ""].filter(Boolean).join(" ");
-};
-// บรรทัดสาขาของร้านกับบรรทัดใต้ชื่อใบกินที่ตาราง แผ่นจึงรับรายการได้น้อยลง
-const taxExtraLines = (repair) =>
-  repair?.taxInvoice ? 1 + (taxSubtitleOf(repair) ? 1 : 0) : 0;
+// บรรทัดสาขาของร้านกินที่ตาราง แผ่นจึงรับรายการได้น้อยลง
+const taxExtraLines = (repair) => (repair?.taxInvoice ? 1 : 0);
 const rowsLimitOf = (repair) => MIN_ROWS - taxExtraLines(repair);
 // ใบกำกับภาษีต้องบอกว่าผู้ขายเป็นสำนักงานใหญ่หรือสาขา นำหน้าที่อยู่ เพราะบรรทัดติดต่อเต็มกระดาษแล้ว
 const shopAddressOf = (repair) =>
@@ -229,7 +223,7 @@ const receiptSummaryOf = (repair, discountItems = []) => {
           },
           ...discountItems.map((item) => ({
             key: `discount-${item.id}`,
-            label: item.itemName,
+            label: item.name,
             amount: Number(item.unitPrice) * Number(item.quantity),
           })),
         ]
@@ -270,7 +264,7 @@ const receiptSummaryOf = (repair, discountItems = []) => {
     for (const item of discountItems) {
       above.push({
         key: `discount-${item.id}`,
-        label: item.itemName,
+        label: item.name,
         amount: Number(item.unitPrice) * Number(item.quantity),
       });
     }
@@ -422,7 +416,7 @@ const asDepositReceipt = (repair) => {
     repairItems: [
       {
         id: "deposit",
-        itemName: repair.depositNote || terms.line,
+        name: repair.depositNote || terms.line,
         quantity: 1,
         unitPrice: deposit,
       },
@@ -547,7 +541,7 @@ const formatQuantity = (value) => {
 // ตรงกับ lineUnit ฝั่งหน้าเว็บ
 const TYPED_UNIT_SERVICE_NAMES = ["อะไหล่อื่นๆ", "บริการอื่นๆ"];
 const unitOf = (item) =>
-  item.itemUnit ||
+  item.unit ||
   item.part?.unit ||
   (TYPED_UNIT_SERVICE_NAMES.includes(item.service?.name)
     ? ""
@@ -580,7 +574,7 @@ const mergeBySide = (items) => {
       continue;
     }
 
-    const key = `${item.itemName}|${item.unitPrice}`;
+    const key = `${item.name}|${item.unitPrice}`;
     const existing = byKey.get(key);
     if (existing) {
       existing.quantity += Number(item.quantity);
@@ -607,7 +601,7 @@ const mergeBySide = (items) => {
 // ก้อนแท็บเรียงเป็นกลุ่ม ซ้าย-ขวา ซ้าย ขวา อื่นๆ (ดู groupSuspensionDetailItems) ของสองข้างอยู่ตำแหน่งของข้างซ้าย
 // ต้องตรงกับ receiptOrder และ splitSuspensionBlocks ฝั่งหน้าเว็บ
 const orderTabItems = (items) => {
-  const keyOf = (item) => `${item.itemName}|${item.unitPrice}`;
+  const keyOf = (item) => `${item.name}|${item.unitPrice}`;
   const sidesOf = new Map();
   const firstLeft = new Map();
   items.forEach((item, index) => {
@@ -700,7 +694,7 @@ const alignmentNoteOf = (item) =>
 const receiptPages = (repair, { showBrand = true } = {}) => {
   // ราคาติดลบมีแต่ส่วนลด ใช้รองรับบรรทัดที่ถูกเปลี่ยนชื่อ
   const isDiscount = (item) =>
-    DISCOUNT_SERVICE_NAMES.includes(item.service?.name || item.itemName) ||
+    DISCOUNT_SERVICE_NAMES.includes(item.service?.name || item.name) ||
     Number(item.unitPrice) < 0;
   const noteRow = chequeNoteRow(repair);
   const discountItems = noteRow
@@ -721,7 +715,7 @@ const receiptPages = (repair, { showBrand = true } = {}) => {
       );
   const rowName = ({ item, sideLabel, note, noteRef }) => {
     if (note) return `${note} ${noteRef}`;
-    const base = showBrand ? item.itemName : receiptWorkName(item);
+    const base = showBrand ? item.name : receiptWorkName(item);
     const alignment = alignmentNoteOf(item);
     const named = alignment ? `${base} (${alignment})` : base;
     return sideLabel ? `${named} (${sideLabel})` : named;
@@ -885,7 +879,6 @@ const receiptPagesHtml = (
     <div class="title">
       <div class="doc">${docTitle}${repair.isCancelled ? " (ยกเลิก)" : ""}</div>
       ${copyLabel ? `<div class="copy">(${copyLabel})</div>` : ""}
-      ${taxSubtitleOf(repair) ? `<div class="copy">${escapeHtml(taxSubtitleOf(repair))}</div>` : ""}
       <div class="shop">${SHOP.name}</div>
     </div>
     <p class="side">เลขที่<span class="dotted" style="min-width:42px;text-align:center;font-weight:600">${receiptNo}</span></p>
@@ -1169,7 +1162,7 @@ const VEHICLE_COMPATIBLE_CATEGORIES = [
 const FULL_NAME_CATEGORIES = ["ยาง", "ยางเปอร์เซ็นต์", "แบตเตอรี่"];
 
 const isOilUseLine = (item) =>
-  !!item.part && oilUseItemNames(item.part).includes(item.itemName);
+  !!item.part && oilUseItemNames(item.part).includes(item.name);
 
 // ต้องตรงกับ shortWorkName ฝั่งหน้าเว็บ ใบสั่งซ่อมใช้ workName ตรงๆ ช่างยังต้องรู้ชนิดจุ๊บ
 const INNER_TUBE_CATEGORY = "ยางใน";
@@ -1181,9 +1174,7 @@ const KEEP_NAME_CATEGORIES = [
   "ใบปัดน้ำฝน",
 ];
 const receiptWorkName = (item) => {
-  const isTypedName = !String(item.itemName || "").includes(
-    item.part?.name || "",
-  );
+  const isTypedName = !String(item.name || "").includes(item.part?.name || "");
   if (
     item.part?.name &&
     !isTypedName &&
@@ -1203,19 +1194,19 @@ const receiptWorkName = (item) => {
 const workName = (item) => {
   if (
     item.part?.name &&
-    !String(item.itemName || "").includes(item.part.name) &&
+    !String(item.name || "").includes(item.part.name) &&
     !isOilUseLine(item)
   ) {
-    return item.itemName;
+    return item.name;
   }
   // บริการที่พิมพ์ชื่อทับขึ้นตามที่พิมพ์ ไม่ย่อแบบชื่อน้ำมัน (ต้องตรงกับ shortWorkNameBase ฝั่งหน้าเว็บ)
   if (
     !item.part &&
     item.service?.name &&
-    item.itemName &&
-    item.itemName !== item.service.name
+    item.name &&
+    item.name !== item.service.name
   ) {
-    return item.itemName;
+    return item.name;
   }
 
   // ชื่อในคลังของหมวดพวกนี้เป็น "ยี่ห้อ ชนิด รุ่นรถ" ตัดเหลือคำแรกซึ่งเป็นชนิดอะไหล่
@@ -1226,7 +1217,7 @@ const workName = (item) => {
     return String(item.part.name).trim().split(/\s+/)[0];
   }
 
-  const name = String(item.itemName || "");
+  const name = String(item.name || "");
   if (name.includes("น้ำมัน")) {
     const thai = name.match(/[ก-๙][ก-๙+\s-]*[ก-๙]/);
     if (thai) {
@@ -1246,7 +1237,7 @@ const workName = (item) => {
     return name.slice(brand.length + 1).trim();
   }
 
-  return item.itemName;
+  return item.name;
 };
 
 // ตรงกับ client/src/components/receipt/JobSheetPaper.jsx แก้ต้องแก้คู่กัน
@@ -1295,12 +1286,12 @@ const jobRowHeight = (lines) => Math.max(34, 11 + lines * 20);
 
 const jobSheetPages = (repair, nameOf) => {
   const allItems = (repair.repairItems || []).filter((item) => {
-    const name = item.service?.name || item.itemName;
+    const name = item.service?.name || item.name;
     // ตั้งศูนย์ที่ค้างไว้ยังไม่ได้ทำวันนี้ ช่างไม่ต้องเห็น
     return (
       name !== "ค่าแรง" &&
       !DISCOUNT_SERVICE_NAMES.includes(name) &&
-      item.itemName !== "ค่าแรง" &&
+      item.name !== "ค่าแรง" &&
       !item.alignmentDeferred
     );
   });
@@ -1310,7 +1301,7 @@ const jobSheetPages = (repair, nameOf) => {
   // เรียงแบบใบเสร็จและหน้ารายละเอียด: ของที่ใส่ทั้งสองข้างก่อน ตามด้วยข้างเดียว แล้วงานอื่นๆ
   // ของชิ้นเดียวกันสองข้างอยู่แถวเดียวกัน ที่เหลือของแต่ละข้างเรียงต่อกันในคอลัมน์ของตัวเอง
   const ordered = receiptOrder(repair, allItems);
-  const keyOf = ({ item }) => `${item.itemName}|${item.unitPrice}`;
+  const keyOf = ({ item }) => `${item.name}|${item.unitPrice}`;
   // อยู่ในคอลัมน์ของข้างนั้นแล้ว ชื่อไม่ต้องมี (L) (R) ต่อท้าย
   const sideRows = (side) =>
     hasSides
@@ -1588,7 +1579,7 @@ const billItemRows = (repair) => {
   const rows = [];
   const byKey = new Map();
   for (const item of repair.repairItems || []) {
-    const key = `${item.itemName}|${item.unitPrice}`;
+    const key = `${item.name}|${item.unitPrice}`;
     const row = byKey.get(key);
     if (row) {
       row.quantity += Number(item.quantity || 0);
@@ -1596,7 +1587,7 @@ const billItemRows = (repair) => {
     }
     const next = {
       key,
-      name: item.itemName,
+      name: item.name,
       quantity: Number(item.quantity || 0),
       unitPrice: Number(item.unitPrice || 0),
       unit: unitOf(item),
@@ -1791,7 +1782,6 @@ module.exports = {
     billSheets,
     billItemRows,
     receiptDateOf,
-    taxSubtitleOf,
     rowsLimitOf,
     shopAddressOf,
     customerNameOf,

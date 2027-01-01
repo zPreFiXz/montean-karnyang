@@ -6,8 +6,8 @@ const NOT_OIL_PATTERN = /กรอง|น็อต|โอริง|แหวน|
 // ลิตรน้ำมันเครื่องของบรรทัดในบิล ไม่ใช่น้ำมันเครื่องหรืออ่านขนาดไม่ได้ = 0
 // ชุดน้ำมัน (oilLiters) คิดตามลิตรต่อชุด, ขายเป็นลิตร (น้ำมันขวดลิตรลงบิลเป็น "น้ำมันเครื่อง") คิดตามจำนวน
 const engineOilLitersOf = ({
-  itemName,
-  itemUnit,
+  name: itemName,
+  unit,
   quantity,
   part,
   serviceId,
@@ -17,7 +17,7 @@ const engineOilLitersOf = ({
   if (part?.oilLiters) return qty * Number(part.oilLiters);
   const name = itemName || part?.name || "";
   if (!name.includes("น้ำมันเครื่อง") || NOT_OIL_PATTERN.test(name)) return 0;
-  if ((itemUnit || part?.unit) === "ลิตร") return qty;
+  if ((unit || part?.unit) === "ลิตร") return qty;
   const size = SIZE_PATTERN.exec(name);
   return size ? qty * Number(size[1]) : 0;
 };

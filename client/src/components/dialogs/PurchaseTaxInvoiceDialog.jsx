@@ -68,7 +68,7 @@ const PurchaseTaxInvoiceDialog = ({
       number: "",
       sellerName: "",
       sellerTaxId: "",
-      sellerBranch: "",
+      sellerBranchCode: "",
       baseAmount: "",
       vatAmount: "",
     },
@@ -85,7 +85,7 @@ const PurchaseTaxInvoiceDialog = ({
             number: invoice.number,
             sellerName: invoice.sellerName,
             sellerTaxId: invoice.sellerTaxId,
-            sellerBranch: invoice.sellerBranch || "",
+            sellerBranchCode: invoice.sellerBranchCode || "",
             baseAmount: invoice.baseAmount.toFixed(2),
             vatAmount: invoice.vatAmount.toFixed(2),
           }
@@ -96,7 +96,7 @@ const PurchaseTaxInvoiceDialog = ({
             number: "",
             sellerName: "",
             sellerTaxId: "",
-            sellerBranch: "",
+            sellerBranchCode: "",
             baseAmount: "",
             vatAmount: "",
           },
@@ -106,9 +106,9 @@ const PurchaseTaxInvoiceDialog = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  const sellerBranch = watch("sellerBranch");
+  const sellerBranchCode = watch("sellerBranchCode");
   const isBranch =
-    isBranchPicked || (!!sellerBranch && sellerBranch !== HEAD_OFFICE);
+    isBranchPicked || (!!sellerBranchCode && sellerBranchCode !== HEAD_OFFICE);
   const totalSatang =
     toSatang(watch("baseAmount")) + toSatang(watch("vatAmount"));
 
@@ -124,9 +124,9 @@ const PurchaseTaxInvoiceDialog = ({
     setValue("sellerName", name, { shouldValidate: true });
     const known = sellers.find((seller) => seller.sellerName === name);
     if (!known) return;
-    setIsBranchPicked(!!known.sellerBranch);
+    setIsBranchPicked(!!known.sellerBranchCode);
     setValue("sellerTaxId", known.sellerTaxId, { shouldValidate: true });
-    setValue("sellerBranch", known.sellerBranch || "", {
+    setValue("sellerBranchCode", known.sellerBranchCode || "", {
       shouldValidate: true,
     });
   };
@@ -260,7 +260,9 @@ const PurchaseTaxInvoiceDialog = ({
                       aria-pressed={!isBranch}
                       onClick={() => {
                         setIsBranchPicked(false);
-                        setValue("sellerBranch", "", { shouldValidate: true });
+                        setValue("sellerBranchCode", "", {
+                          shouldValidate: true,
+                        });
                       }}
                       className="h-10"
                     >
@@ -278,7 +280,7 @@ const PurchaseTaxInvoiceDialog = ({
                   {isBranch && (
                     <FormInput
                       register={register}
-                      name="sellerBranch"
+                      name="sellerBranchCode"
                       label="รหัสสาขา"
                       type="text"
                       placeholder="เช่น 00001"

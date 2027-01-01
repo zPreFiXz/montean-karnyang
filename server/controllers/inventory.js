@@ -16,7 +16,6 @@ const mapServiceToInventoryItem = (service) => ({
   partNumber: null,
   brand: null,
   costPrice: null,
-  sellingPrice: service.price,
   unit: service.unit || null,
   stockQuantity: 0,
   minStockLevel: 0,
@@ -271,11 +270,11 @@ exports.listInventoryRepairs = async (req, res) => {
     select: {
       quantity: true,
       unitPrice: true,
-      itemName: true,
+      name: true,
       repair: {
         include: {
           customer: { select: { name: true } },
-          repairItems: { select: { itemName: true, partId: true } },
+          repairItems: { select: { name: true, partId: true } },
           vehicle: {
             include: {
               licensePlate: {
@@ -296,18 +295,15 @@ exports.listInventoryRepairs = async (req, res) => {
     if (current) {
       current.quantity += Number(item.quantity);
       current.total += Number(item.quantity) * item.unitPrice;
-      if (
-        isTypedName(item.itemName) &&
-        !current.itemNames.includes(item.itemName)
-      ) {
-        current.itemNames.push(item.itemName);
+      if (isTypedName(item.name) && !current.itemNames.includes(item.name)) {
+        current.itemNames.push(item.name);
       }
     } else {
       byRepair.set(item.repair.id, {
         repair: item.repair,
         quantity: Number(item.quantity),
         total: Number(item.quantity) * item.unitPrice,
-        itemNames: isTypedName(item.itemName) ? [item.itemName] : [],
+        itemNames: isTypedName(item.name) ? [item.name] : [],
       });
     }
   }
@@ -325,14 +321,14 @@ exports.listUnits = async (req, res) => {
       _count: { _all: true },
     }),
     prisma.repairItem.groupBy({
-      by: ["itemUnit"],
-      where: { itemUnit: { not: null }, service: { name: "อะไหล่อื่นๆ" } },
+      by: ["unit"],
+      where: { unit: { not: null }, service: { name: "อะไหล่อื่นๆ" } },
       _count: { _all: true },
     }),
     prisma.repairItem.groupBy({
-      by: ["itemUnit"],
+      by: ["unit"],
       where: {
-        itemUnit: { not: null },
+        unit: { not: null },
         serviceId: { not: null },
         service: { name: { not: "อะไหล่อื่นๆ" } },
       },
@@ -360,8 +356,8 @@ exports.listUnits = async (req, res) => {
   };
 
   res.json({
-    partUnits: rank([parts, "unit"], [partLines, "itemUnit"]),
-    serviceUnits: rank([services, "unit"], [serviceLines, "itemUnit"]),
+    partUnits: rank([parts, "unit"], [partLines, "unit"]),
+    serviceUnits: rank([services, "unit"], [serviceLines, "unit"]),
     serviceGroups: rank([groups, "groupName"]),
   });
 };
@@ -477,15 +473,15 @@ exports.getOilUsage = async (req, res) => {
       },
       // คัดกว้างๆ ในฐานข้อมูลก่อน ส่วนที่ไม่ใช่ตัวน้ำมันตัดใน engineOilLitersOf
       OR: [
-        { itemName: { contains: "น้ำมันเครื่อง" } },
+        { name: { contains: "น้ำมันเครื่อง" } },
         { part: { name: { contains: "น้ำมันเครื่อง" } } },
         { part: { oilLiters: { not: null } } },
       ],
     },
     select: {
       repairId: true,
-      itemName: true,
-      itemUnit: true,
+      name: true,
+      unit: true,
       quantity: true,
       serviceId: true,
       part: { select: { name: true, unit: true, oilLiters: true } },

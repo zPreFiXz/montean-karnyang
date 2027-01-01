@@ -16,7 +16,7 @@ export const oilSizeOf = (item) =>
 const GEAR_OIL_KEYWORDS = ["น้ำมันเกียร์", "น้ำมันเฟืองท้าย"];
 
 export const isGearOilItem = (item) => {
-  const name = String(item?.name || item?.itemName || "");
+  const name = String(item?.name || "");
   return GEAR_OIL_KEYWORDS.some((keyword) => name.includes(keyword));
 };
 
@@ -26,9 +26,7 @@ const LOOSE_ENGINE_OIL_PATTERN =
   /^(\(\s*\d+(?:\.\d+)?\s*L\s*\)\s*)?น้ำมันเครื่อง/i;
 
 export const isLooseEngineOilItem = (item) =>
-  LOOSE_ENGINE_OIL_PATTERN.test(
-    String(item?.name || item?.itemName || "").trim(),
-  );
+  LOOSE_ENGINE_OIL_PATTERN.test(String(item?.name || "").trim());
 
 // น้ำมันขวดลิตรตัวเดียวใช้ได้หลายงาน ตอนลงบิลถามว่าใช้เติมอะไร ตัดสต็อกที่ตัวเดียวกัน
 // ดูจากหมวด หน่วย และไม่ใช่ชุดน้ำมัน ไม่ดูจากชื่อ เพราะชื่อในคลังไม่มีคำว่าน้ำมันเครื่องแล้ว

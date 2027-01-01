@@ -211,9 +211,9 @@ const RepairReview = () => {
             // อะไหล่ที่ไม่ได้แก้ชื่อปล่อยให้เซิร์ฟเวอร์ประกอบ เพราะชื่อบนการ์ดไม่มียี่ห้อกับขนาดยาง
             ...(!item.name || (isPart && !item.hasCustomName)
               ? {}
-              : { itemName: item.name }),
+              : { name: item.name }),
             // อะไหล่กับบริการปกติดึงหน่วยจากคลังตอนแสดงผล
-            ...(hasTypedUnit(item) && item.unit ? { itemUnit: item.unit } : {}),
+            ...(hasTypedUnit(item) && item.unit ? { unit: item.unit } : {}),
             unitPrice: Number(item.sellingPrice),
             quantity: item.quantity,
             ...(item.side ? { side: item.side } : {}),

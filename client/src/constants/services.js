@@ -19,11 +19,15 @@ export const PLACEHOLDER_SERVICE_NAMES = [
   PART_PLACEHOLDER_SERVICE_NAME,
 ];
 
+// ชื่อของรายการในฟอร์มที่ยังไม่ได้บันทึก บรรทัดในบิลที่บันทึกแล้ว (มีช่อง service เสมอ) ชื่ออาจถูกพิมพ์ทับ จึงไม่นับ
+const formItemName = (item) =>
+  item?.partNumber || item?.service !== undefined ? undefined : item?.name;
+
 // ชื่อบนบรรทัดถูกพิมพ์ทับได้ จึงดูจากธงที่ติดตอนลงบิลหรือชื่อบริการต้นทาง
 export const isPartPlaceholderItem = (item) =>
   !!item?.isPartLine ||
   item?.service?.name === PART_PLACEHOLDER_SERVICE_NAME ||
-  (!item?.partNumber && item?.name === PART_PLACEHOLDER_SERVICE_NAME);
+  formItemName(item) === PART_PLACEHOLDER_SERVICE_NAME;
 
 // เก็บเป็นบริการเพราะไม่นับสต็อกและระบบของแถมหาจากบริการ แต่หน้าจอเรียกว่าอะไหล่
 // "เปลี่ยนจุ๊บลม" กับ "อัดจาระบี" ไม่อยู่ในนี้ เพราะเป็นค่าแรง (ต้องตรงกับ report.js ฝั่งเซิร์ฟเวอร์)
@@ -36,7 +40,7 @@ export const canHaveServiceImage = (name) =>
 export const isPartLikeItem = (item) =>
   isPartPlaceholderItem(item) ||
   PART_LIKE_SERVICE_NAMES.includes(item?.service?.name) ||
-  (!item?.partNumber && PART_LIKE_SERVICE_NAMES.includes(item?.name));
+  PART_LIKE_SERVICE_NAMES.includes(formItemName(item));
 
 // เรียงตามลำดับในบิล เครื่องไหนไม่มีก็ข้ามไป
 export const SUSPENSION_DEFAULT_SERVICE_NAMES = [
@@ -57,12 +61,12 @@ export const DISCOUNT_SERVICE_NAMES = [
 export const isTradeInItem = (item) =>
   !!item?.isTradeInLine ||
   item?.service?.name === TRADE_IN_SERVICE_NAME ||
-  (!item?.partNumber && item?.name === TRADE_IN_SERVICE_NAME);
+  formItemName(item) === TRADE_IN_SERVICE_NAME;
 
 export const isDiscountItem = (item) =>
   !!item?.isDiscountLine ||
   DISCOUNT_SERVICE_NAMES.includes(item?.service?.name) ||
-  (!item?.partNumber && DISCOUNT_SERVICE_NAMES.includes(item?.name)) ||
+  DISCOUNT_SERVICE_NAMES.includes(formItemName(item)) ||
   // ราคาติดลบมีแต่ส่วนลดเท่านั้น ใช้เป็นตาข่ายรองรับบรรทัดที่ถูกเปลี่ยนชื่อ
   // หรือร่างเก่าที่บันทึกไว้ก่อนระบบจะติดธงบอกชนิดบรรทัด
   Number(item?.sellingPrice ?? item?.unitPrice ?? 0) < 0;
@@ -77,7 +81,7 @@ export const SINGLE_QUANTITY_SERVICE_NAMES = [
 export const isSingleQuantityItem = (item) =>
   !!item?.isSingleLine ||
   SINGLE_QUANTITY_SERVICE_NAMES.includes(item?.service?.name) ||
-  (!item?.partNumber && SINGLE_QUANTITY_SERVICE_NAMES.includes(item?.name));
+  SINGLE_QUANTITY_SERVICE_NAMES.includes(formItemName(item));
 
 // รายการเปล่าที่พิมพ์ชื่อเองไม่มีหน่วยในคลัง จึงมีช่องพิมพ์หน่วยบนการ์ด
 const TYPED_UNIT_SERVICE_NAMES = [
@@ -88,12 +92,12 @@ const TYPED_UNIT_SERVICE_NAMES = [
 export const hasTypedUnit = (item) =>
   !!item?.isTypedUnitLine ||
   TYPED_UNIT_SERVICE_NAMES.includes(item?.service?.name) ||
-  (!item?.partNumber && TYPED_UNIT_SERVICE_NAMES.includes(item?.name));
+  TYPED_UNIT_SERVICE_NAMES.includes(formItemName(item));
 
 // ใช้หน่วยที่พิมพ์ไว้ในบิลก่อน ไม่มีค่อยใช้หน่วยในคลังตอนนี้
 // รายการเปล่าไม่ใช้หน่วยของตัวบริการ เพราะแต่ละบรรทัดเป็นของคนละอย่าง
 export const lineUnit = (item) =>
-  item?.itemUnit ||
+  item?.unit ||
   item?.part?.unit ||
   (TYPED_UNIT_SERVICE_NAMES.includes(item?.service?.name)
     ? ""

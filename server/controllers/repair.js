@@ -86,7 +86,7 @@ exports.listRepairs = async (req, res) => {
       // หมวดใช้ติดป้ายบิลงานซ่อมที่มีอะไหล่ช่วงล่าง (ควรเปิดเป็นเช็กช่วงล่าง)
       repairItems: {
         select: {
-          itemName: true,
+          name: true,
           partId: true,
           part: { select: { category: { select: { name: true } } } },
         },
@@ -160,7 +160,7 @@ exports.listDocumentNumbers = async (req, res) => {
               customer: { select: { name: true, organizationType: true } },
               repairItems: {
                 select: {
-                  itemName: true,
+                  name: true,
                   partId: true,
                   part: { select: { category: { select: { name: true } } } },
                 },
@@ -585,7 +585,7 @@ exports.cancelRepair = async (req, res) => {
           : {}),
       },
     });
-    await cancelActiveTaxInvoice(tx, Number(id), "ยกเลิกบิล");
+    await cancelActiveTaxInvoice(tx, Number(id));
   });
 
   res.json({ message: "ยกเลิกบิลเรียบร้อยแล้ว" });
@@ -809,7 +809,7 @@ exports.updateRepairStatus = async (req, res) => {
 
     // กลับเป็นใบเสนอราคา = ยังไม่ได้ขาย ใบกำกับภาษีที่ออกไปแล้วใช้ไม่ได้
     if (toEstimate) {
-      await cancelActiveTaxInvoice(tx, Number(id), "เปลี่ยนเป็นใบเสนอราคา");
+      await cancelActiveTaxInvoice(tx, Number(id));
       await releaseReceiptNo(tx, Number(id));
     }
     await assignRepairDocumentNo(tx, Number(id));
@@ -992,8 +992,7 @@ const buildRepairDocument = async (id, body, { forImage = false } = {}) => {
 const taxInvoiceForPrint = async (repair, preferredKind) => {
   if (repair.status === "CANCELLED") {
     const latest = await latestTaxInvoice(prisma, repair.id);
-    // ตรงกับ taxInvoiceForView ใบที่ยกเลิกมีคำว่ายกเลิกทับอยู่แล้ว
-    return latest ? taxInvoiceView(latest, { isCopy: false }) : null;
+    return latest ? taxInvoiceView(latest) : null;
   }
   if (!TAX_STATUSES.includes(repair.status)) return null;
 
@@ -1004,17 +1003,8 @@ const taxInvoiceForPrint = async (repair, preferredKind) => {
   const invoice = await prisma.$transaction((tx) =>
     ensureTaxInvoice(tx, repair, setting, new Date(), preferredKind),
   );
-  return { ...taxInvoiceView(invoice), id: invoice.id };
+  return taxInvoiceView(invoice);
 };
-
-// นับหลังพิมพ์หรือได้รูปแล้ว พิมพ์ไม่ออกครั้งแรก ครั้งถัดไปยังเป็นต้นฉบับ
-const countTaxInvoicePrint = (taxInvoice) =>
-  taxInvoice
-    ? prisma.taxInvoice.update({
-        where: { id: taxInvoice.id },
-        data: { printCount: { increment: 1 } },
-      })
-    : null;
 
 exports.printRepairReceipt = async (req, res) => {
   const { repair, html, isJobSheet, taxInvoice } = await buildRepairDocument(
@@ -1023,7 +1013,6 @@ exports.printRepairReceipt = async (req, res) => {
   );
 
   await printReceipt(html, repair.id);
-  await countTaxInvoicePrint(taxInvoice);
 
   res.json({
     message: isJobSheet
@@ -1037,13 +1026,10 @@ exports.printRepairReceipt = async (req, res) => {
 };
 
 exports.renderRepairImages = async (req, res) => {
-  const { html, taxInvoice } = await buildRepairDocument(
-    req.params.id,
-    req.body,
-    { forImage: true },
-  );
+  const { html } = await buildRepairDocument(req.params.id, req.body, {
+    forImage: true,
+  });
   const images = await htmlToImages(html);
-  await countTaxInvoicePrint(taxInvoice);
   res.json({ images });
 };
 

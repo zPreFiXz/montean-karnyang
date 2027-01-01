@@ -265,12 +265,12 @@ const createRepairItemsAndDecrementStock = async (
         partId: item.partId,
         serviceId: item.serviceId,
         // ใช้ชื่อที่ส่งมาก่อน ไม่ได้พิมพ์มาค่อยประกอบจากคลัง
-        itemName:
-          item.itemName?.trim() ||
+        name:
+          item.name?.trim() ||
           (item.partId
             ? buildPartItemName(partById.get(item.partId))
             : buildServiceItemName(serviceById.get(item.serviceId))),
-        itemUnit: item.itemUnit || null,
+        unit: item.unit || null,
         alignmentDeferred: !!item.alignmentDeferred,
         alignmentFromRepairId: item.alignmentFromRepairId || null,
       },

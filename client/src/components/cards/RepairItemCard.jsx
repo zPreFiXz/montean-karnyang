@@ -23,7 +23,7 @@ import ItemImage from "@/components/ui/ItemImage";
 // rightSlot แทนที่ยอดรวมทางขวา (โหมดจัดเรียงใส่ลูกศรตรงนี้ เหมือนหน้ากรอกบิล)
 const RepairItemCard = ({ item, variant, onClick, sideLabel, rightSlot }) => {
   // ชื่อในบิลถูกอัปเดตตามคลังตอนแก้ชื่ออะไหล่แล้ว (ดู updatePart) และของที่ถูกลบจากคลังก็ยังมีชื่อเดิม
-  const detailName = item.itemName;
+  const detailName = item.name;
 
   const renderProductInfo = (item) => {
     if (variant === "detail") {
@@ -54,7 +54,7 @@ const RepairItemCard = ({ item, variant, onClick, sideLabel, rightSlot }) => {
     variant === "detail"
       ? item.part?.secureUrl || item.service?.secureUrl
       : item.secureUrl;
-  const itemName = variant === "detail" ? detailName : item.name;
+  const itemName = item.name;
   const unitPrice =
     variant === "detail" ? Number(item.unitPrice) : Number(item.sellingPrice);
   const unit = variant === "detail" ? lineUnit(item) : item.unit;

@@ -32,24 +32,17 @@ export const ABBREVIATED_TAX_INVOICE_TITLE =
 // ใบอย่างย่อไม่ต้องมีผู้ซื้อและไม่แยกภาษี เขียนแค่ว่าราคารวมภาษีแล้ว
 export const VAT_INCLUDED_TEXT = "(รวมภาษีมูลค่าเพิ่มแล้ว)";
 // มีชื่อที่อยู่ลูกค้าและใช้ใบอย่างย่อได้ สวิตช์แสดงข้อมูลลูกค้าเลือกแบบใบ (ต้องตรงกับ taxInvoiceKindFor ฝั่งเซิร์ฟเวอร์)
-// เปลี่ยนแบบแล้วเซิร์ฟเวอร์นับพิมพ์ใหม่ ใบที่จะพิมพ์จึงเป็นต้นฉบับ
 export const withChosenTaxKind = (repair, kind) => {
   const tax = repair?.taxInvoice;
   if (!tax?.canChooseKind) return repair;
   return kind === tax.kind
     ? repair
-    : { ...repair, taxInvoice: { ...tax, kind, isCopy: false } };
+    : { ...repair, taxInvoice: { ...tax, kind } };
 };
 export const isAbbreviatedTaxInvoice = (repair) =>
   repair?.taxInvoice?.kind === "ABBREVIATED";
-export const taxSubtitleOf = (repair) => {
-  const tax = repair?.taxInvoice;
-  if (!tax) return "";
-  return [tax.isCopy ? "(สำเนา)" : ""].filter(Boolean).join(" ");
-};
-// บรรทัดสาขาของร้านกับบรรทัดใต้ชื่อใบกินที่ตาราง แผ่นจึงรับรายการได้น้อยลง
-const taxExtraLines = (repair) =>
-  repair?.taxInvoice ? 1 + (taxSubtitleOf(repair) ? 1 : 0) : 0;
+// บรรทัดสาขาของร้านกินที่ตาราง แผ่นจึงรับรายการได้น้อยลง
+const taxExtraLines = (repair) => (repair?.taxInvoice ? 1 : 0);
 export const rowsLimitOf = (repair) => MIN_ROWS - taxExtraLines(repair);
 // ใบกำกับภาษีต้องบอกว่าผู้ขายเป็นสำนักงานใหญ่หรือสาขา นำหน้าที่อยู่ เพราะบรรทัดติดต่อเต็มกระดาษแล้ว
 export const shopAddressOf = (repair) =>
@@ -85,7 +78,7 @@ const FULL_NAME_CATEGORIES = ["ยาง", "ยางเปอร์เซ็น
 // ชื่อบรรทัดน้ำมันที่เลือกงานถูกระบบประกอบใหม่ ไม่ใช่ชื่อที่พิมพ์ทับ
 const isOilUseLine = (item) =>
   !!item.part &&
-  ALL_OIL_USES.some((use) => item.itemName === oilUseLineName(item.part, use));
+  ALL_OIL_USES.some((use) => item.name === oilUseLineName(item.part, use));
 
 // ยางในลูกค้าดูแค่ขนาด ชนิดจุ๊บในวงเล็บ ("ยางใน 750-16 (จุ๊บเหล็ก)") เป็นเรื่องของช่าง ใบจึงตัดออก
 // (ต้องตรงกับ workName ใน server/utils/receiptHtml.js)
@@ -106,9 +99,7 @@ const KEEP_NAME_CATEGORIES = [
 ];
 
 export const shortWorkName = (item) => {
-  const isTypedName = !String(item.itemName || "").includes(
-    item.part?.name || "",
-  );
+  const isTypedName = !String(item.name || "").includes(item.part?.name || "");
   if (
     item.part?.name &&
     !isTypedName &&
@@ -127,20 +118,20 @@ export const shortWorkNameBase = (item) => {
   // ชื่อที่ระบบประกอบมีชื่อในคลังอยู่ข้างในเสมอ ถ้าไม่มีแปลว่าถูกพิมพ์ทับ ไม่ต้องย่อ
   if (
     item.part?.name &&
-    !String(item.itemName || "").includes(item.part.name) &&
+    !String(item.name || "").includes(item.part.name) &&
     !isOilUseLine(item)
   ) {
-    return item.itemName;
+    return item.name;
   }
   // บริการที่พิมพ์ชื่อทับ (เช่น ค่าแรงที่พิมพ์ว่าน้ำมันเกียร์ MTF) ขึ้นตามที่พิมพ์ ไม่ย่อแบบชื่อน้ำมัน
   // (ต้องตรงกับ workName ใน receiptHtml.js)
   if (
     !item.part &&
     item.service?.name &&
-    item.itemName &&
-    item.itemName !== item.service.name
+    item.name &&
+    item.name !== item.service.name
   ) {
-    return item.itemName;
+    return item.name;
   }
 
   if (
@@ -154,7 +145,7 @@ export const shortWorkNameBase = (item) => {
   // เอาแค่ขนาดลิตรกับชื่อของ ตัดยี่ห้อ เกรด และของแถมพ่วงท้ายออกให้หมด
   // "VALVOLINE (3L) น้ำมันเครื่อง+กรอง SYNPOWER ECO (0W30)" -> "(3L) น้ำมันเครื่อง+กรอง"
   // "VALVOLINE น้ำมันเบรค (DOT3)" -> "น้ำมันเบรค"
-  const name = String(item.itemName || "");
+  const name = String(item.name || "");
   if (name.includes("น้ำมัน")) {
     const thai = name.match(/[ก-๙][ก-๙+\s-]*[ก-๙]/);
     if (thai) {
@@ -174,11 +165,11 @@ export const shortWorkNameBase = (item) => {
     return name.slice(brand.length + 1).trim();
   }
 
-  return item.itemName;
+  return item.name;
 };
 
 export const hasShortenableName = (items = []) =>
-  items.some((item) => shortWorkName(item) !== item.itemName);
+  items.some((item) => shortWorkName(item) !== item.name);
 
 export const formatMoneyFixed = (value) =>
   Number(value || 0).toLocaleString("th-TH", {
@@ -214,7 +205,7 @@ export const mergeBySide = (items) => {
       continue;
     }
 
-    const key = `${item.itemName}|${item.unitPrice}`;
+    const key = `${item.name}|${item.unitPrice}`;
     const existing = byKey.get(key);
     if (existing) {
       existing.quantity += Number(item.quantity);
@@ -370,7 +361,7 @@ export const asDepositReceipt = (repair) => {
     repairItems: [
       {
         id: "deposit",
-        itemName: repair.depositNote || terms.line,
+        name: repair.depositNote || terms.line,
         quantity: 1,
         unitPrice: deposit,
       },
@@ -533,7 +524,7 @@ export const billItemRows = (repair) => {
   const rows = [];
   const byKey = new Map();
   for (const item of repair.repairItems || []) {
-    const key = `${item.itemName}|${item.unitPrice}`;
+    const key = `${item.name}|${item.unitPrice}`;
     const row = byKey.get(key);
     if (row) {
       row.quantity += Number(item.quantity || 0);
@@ -541,7 +532,7 @@ export const billItemRows = (repair) => {
     }
     const next = {
       key,
-      name: item.itemName,
+      name: item.name,
       quantity: Number(item.quantity || 0),
       unitPrice: Number(item.unitPrice || 0),
       unit: lineUnit(item),
@@ -657,7 +648,7 @@ export const receiptSummaryOf = (repair, discountItems = []) => {
           },
           ...discountItems.map((item) => ({
             key: `discount-${item.id}`,
-            label: item.itemName,
+            label: item.name,
             amount: Number(item.unitPrice) * Number(item.quantity),
           })),
         ]
@@ -698,7 +689,7 @@ export const receiptSummaryOf = (repair, discountItems = []) => {
     for (const item of discountItems) {
       above.push({
         key: `discount-${item.id}`,
-        label: item.itemName,
+        label: item.name,
         amount: Number(item.unitPrice) * Number(item.quantity),
       });
     }
@@ -778,7 +769,7 @@ export const receiptRowName = (
   showBrand,
 ) => {
   if (note) return `${note} ${noteRef}`;
-  const base = showBrand ? item.itemName : shortWorkName(item);
+  const base = showBrand ? item.name : shortWorkName(item);
   const alignment = alignmentNoteOf(item);
   const named = alignment ? `${base} (${alignment})` : base;
   return sideLabel ? `${named} (${sideLabel})` : named;
@@ -793,7 +784,7 @@ export const rowLines = (row, showBrand) =>
 // ก้อนแท็บเรียงเป็นกลุ่ม ซ้าย-ขวา ซ้าย ขวา อื่นๆ (ดู groupSuspensionDetailItems) ของสองข้างอยู่ตำแหน่งของข้างซ้าย
 // ต้องตรงกับ receiptOrder ฝั่งเซิร์ฟเวอร์
 const orderTabItems = (items) => {
-  const keyOf = (item) => `${item.itemName}|${item.unitPrice}`;
+  const keyOf = (item) => `${item.name}|${item.unitPrice}`;
   const sidesOf = new Map();
   const firstLeft = new Map();
   items.forEach((item, index) => {
@@ -1000,7 +991,7 @@ export const jobSheetPages = (repair, nameOf = jobRowName) => {
     (item) =>
       !isDiscountItem(item) &&
       item.service?.name !== DEFAULT_LABOR_SERVICE_NAME &&
-      item.itemName !== DEFAULT_LABOR_SERVICE_NAME &&
+      item.name !== DEFAULT_LABOR_SERVICE_NAME &&
       // ตั้งศูนย์ที่ค้างไว้ยังไม่ได้ทำวันนี้ ช่างไม่ต้องเห็น
       !item.alignmentDeferred,
   );
@@ -1010,7 +1001,7 @@ export const jobSheetPages = (repair, nameOf = jobRowName) => {
   // เรียงแบบใบเสร็จและหน้ารายละเอียด: ของที่ใส่ทั้งสองข้างก่อน ตามด้วยข้างเดียว แล้วงานอื่นๆ
   // ของชิ้นเดียวกันสองข้างอยู่แถวเดียวกัน ที่เหลือของแต่ละข้างเรียงต่อกันในคอลัมน์ของตัวเอง
   const ordered = receiptOrder(repair, allItems);
-  const keyOf = ({ item }) => `${item.itemName}|${item.unitPrice}`;
+  const keyOf = ({ item }) => `${item.name}|${item.unitPrice}`;
   // อยู่ในคอลัมน์ของข้างนั้นแล้ว ชื่อไม่ต้องมี (L) (R) ต่อท้าย
   const sideRows = (side) =>
     hasSides

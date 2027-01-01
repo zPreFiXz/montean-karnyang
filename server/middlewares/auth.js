@@ -19,7 +19,13 @@ exports.authCheck = async (req, res, next) => {
     // หาจาก id แล้วเทียบอีเมลซ้ำ ลบบัญชีแล้วสร้างใหม่ด้วยอีเมลเดิม token ของคนเก่าจะใช้ไม่ได้
     const user = await prisma.user.findUnique({
       where: { id: Number(decode.id) || 0 },
-      select: { id: true, email: true, role: true, name: true, password: true },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        name: true,
+        passwordHash: true,
+      },
     });
 
     if (!user || user.email !== decode.email) {
@@ -31,11 +37,11 @@ exports.authCheck = async (req, res, next) => {
       createError(401, "กรุณาเข้าสู่ระบบใหม่");
     }
     // เปลี่ยนรหัสผ่านแล้ว token ที่ออกด้วยรหัสเดิมใช้ไม่ได้
-    if (decode.pv !== passwordFingerprint(user.password)) {
+    if (decode.pv !== passwordFingerprint(user.passwordHash)) {
       createError(401, "รหัสผ่านถูกเปลี่ยน กรุณาเข้าสู่ระบบใหม่");
     }
 
-    const { password: _password, ...safeUser } = user;
+    const { passwordHash: _passwordHash, ...safeUser } = user;
     req.user = safeUser;
 
     next();

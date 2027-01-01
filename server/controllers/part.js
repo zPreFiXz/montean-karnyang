@@ -182,8 +182,8 @@ exports.updatePart = async (req, res) => {
       // ชื่อในบิลตามชื่อในคลัง ยกเว้นบรรทัดที่ถูกพิมพ์ชื่อทับ (ชื่อยังตรงกับที่ระบบเคยประกอบ = ไม่เคยถูกแก้)
       // บริการไม่ทำแบบนี้ เพราะชื่อบนบรรทัดบริการช่างพิมพ์เอง
       await tx.repairItem.updateMany({
-        where: { partId: Number(id), itemName: previousName },
-        data: { itemName: buildPartItemName(part) },
+        where: { partId: Number(id), name: previousName },
+        data: { name: buildPartItemName(part) },
       });
       await syncEstimatePartPrices(tx, part.id, part.sellingPrice);
     });

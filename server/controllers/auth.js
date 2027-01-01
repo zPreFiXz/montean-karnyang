@@ -20,7 +20,7 @@ exports.login = async (req, res) => {
   // compare แบบ async ไม่บล็อกคำขออื่นระหว่างคำนวณ
   const checkPassword = await bcrypt.compare(
     password,
-    user?.password || DUMMY_HASH,
+    user?.passwordHash || DUMMY_HASH,
   );
 
   if (!user || !checkPassword) {
@@ -36,7 +36,7 @@ exports.login = async (req, res) => {
 
   const expiresAt = nextSessionExpiry();
   const token = jwt.sign(
-    { ...payload, pv: passwordFingerprint(user.password) },
+    { ...payload, pv: passwordFingerprint(user.passwordHash) },
     process.env.JWT_SECRET,
     {
       expiresIn: Math.floor((expiresAt.getTime() - Date.now()) / 1000),

@@ -16,7 +16,7 @@ const dataOf = (body) => ({
   number: body.number,
   sellerName: body.sellerName,
   sellerTaxId: body.sellerTaxId,
-  sellerBranch: body.sellerBranch,
+  sellerBranchCode: body.sellerBranchCode,
   baseAmount: body.baseAmount,
   vatAmount: body.vatAmount,
 });
@@ -53,9 +53,9 @@ exports.getPurchaseTaxReport = async (req, res) => {
     }),
     // ผู้ขายที่เคยบันทึก ให้เลือกซ้ำได้โดยไม่ต้องพิมพ์เลขผู้เสียภาษีใหม่
     prisma.purchaseTaxInvoice.findMany({
-      distinct: ["sellerTaxId", "sellerBranch"],
+      distinct: ["sellerTaxId", "sellerBranchCode"],
       orderBy: { updatedAt: "desc" },
-      select: { sellerName: true, sellerTaxId: true, sellerBranch: true },
+      select: { sellerName: true, sellerTaxId: true, sellerBranchCode: true },
       take: 200,
     }),
   ]);

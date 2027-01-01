@@ -74,17 +74,13 @@ const StockFields = ({
             register={register}
             name="minStockLevel"
             label="สต็อกขั้นต่ำ"
-            type="number"
-            placeholder="เช่น 3"
+            placeholder={allowDecimal ? "เช่น 2.5" : "เช่น 3"}
             color="subtle-dark"
             customClass="w-full"
             errors={errors}
             hideErrorMessage
-            inputMode="numeric"
             onWheel={(e) => e.target.blur()}
-            onInput={(e) => {
-              e.target.value = e.target.value.replace(/[^0-9]/g, "");
-            }}
+            {...quantityInputProps(allowDecimal)}
           />
         </div>
       )}

@@ -1,5 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// ลำดับช่องในทุกตาราง: id → ตารางแม่ (ถ้าเป็นตารางลูก) → ข้อมูลหลัก → ตารางที่อ้างถึง → ข้อมูลเป็นหมวด → เวลา → ตารางลูก
+// ลำดับในไฟล์นี้ไม่ย้ายคอลัมน์ในฐานข้อมูล
 
 generator client {
   provider = "prisma-client-js"
@@ -10,15 +10,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ---------- ผู้ใช้ระบบ ----------
+
 model User {
-  id        Int      @id @default(autoincrement())
-  name      String
-  email     String   @unique
-  password  String
-  role      Role     @default(EMPLOYEE)
+  id           Int    @id @default(autoincrement())
+  name         String
+  email        String @unique
+  // bcrypt hash ไม่ใช่รหัสผ่านจริง
+  passwordHash String
+  role         Role   @default(EMPLOYEE)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  repairs   Repair[]
+
+  repairs Repair[]
 }
 
 enum Role {
@@ -26,19 +31,26 @@ enum Role {
   ADMIN
 }
 
+// ---------- ลูกค้าและรถ ----------
+
 model Customer {
   id               Int               @id @default(autoincrement())
-  name             String?
-  address          String?
-  taxId            String?           @db.VarChar(13)
-  branchCode       String?           @db.VarChar(5)
-  phoneNumber      String?           @unique
+  // null = ลูกค้าทั่วไป
   organizationType OrganizationType?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
-  repairs          Repair[]
-  billingNotes     BillingNote[]
-  shopPurchases    ShopPurchase[]
+  name             String?
+  phoneNumber      String?           @unique
+  address          String?
+
+  // ออกใบกำกับภาษีเต็มรูป 00000 = สำนักงานใหญ่
+  taxId      String? @db.VarChar(13)
+  branchCode String? @db.VarChar(5)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  repairs       Repair[]
+  billingNotes  BillingNote[]
+  shopPurchases ShopPurchase[]
 
   @@index([organizationType])
 }
@@ -49,158 +61,204 @@ enum OrganizationType {
 }
 
 model VehicleModel {
-  id        Int       @id @default(autoincrement())
+  id        Int    @id @default(autoincrement())
   brand     String
   model     String
-  sortOrder Int       @default(0)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  vehicles  Vehicle[]
+  sortOrder Int    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vehicles Vehicle[]
 
   @@unique([brand, model])
 }
 
 model LicensePlate {
-  id          Int      @id @default(autoincrement())
+  id          Int    @id @default(autoincrement())
   plateNumber String
   province    String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  vehicle     Vehicle?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vehicle Vehicle?
 
   @@unique([plateNumber, province])
 }
 
 model Vehicle {
   id             Int           @id @default(autoincrement())
-  fleetNo        String?       @db.VarChar(20)
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  licensePlate   LicensePlate? @relation(fields: [licensePlateId], references: [id], onDelete: Cascade)
-  licensePlateId Int?          @unique
   vehicleModel   VehicleModel  @relation(fields: [vehicleModelId], references: [id], onDelete: Restrict)
   vehicleModelId Int
-  repairs        Repair[]
+  licensePlate   LicensePlate? @relation(fields: [licensePlateId], references: [id], onDelete: Cascade)
+  licensePlateId Int?          @unique
+  // เบอร์รถของหน่วยงาน
+  fleetNo        String?       @db.VarChar(20)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  repairs Repair[]
 }
 
+// ---------- สต็อกอะไหล่และบริการ ----------
+
 model Category {
-  id        Int       @id @default(autoincrement())
-  name      String    @unique
-  sortOrder Int       @default(999)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  parts     Part[]
-  services  Service[]
+  id        Int    @id @default(autoincrement())
+  name      String @unique
+  sortOrder Int    @default(999)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parts    Part[]
+  services Service[]
 }
 
 model Part {
-  id                 Int             @id @default(autoincrement())
-  partNumber         String          @unique
-  brand              String?
-  name               String
-  description        String?         @db.Text
-  costPrice          Int?
-  sellingPrice       Int
-  unit               String
-  stockQuantity      Decimal         @db.Decimal(10, 2)
-  minStockLevel      Int
-  unlimitedStock     Boolean         @default(false)
+  id          Int      @id @default(autoincrement())
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId  Int
+  // รหัสของยี่ห้ออะไหล่ ไม่ใช่รหัสร้าน
+  partNumber  String   @unique
+  brand       String?
+  name        String
+  description String?  @db.Text
+  unit        String
+
+  // ราคา
+  costPrice    Int?
+  sellingPrice Int
+
+  // สต็อก unlimitedStock = ไม่นับสต็อก
+  stockQuantity  Decimal @db.Decimal(10, 2)
+  minStockLevel  Decimal @db.Decimal(10, 2)
+  unlimitedStock Boolean @default(false)
+
+  // คุณสมบัติตามชนิดอะไหล่ (เช่น ขนาดยาง) และรุ่นรถที่ใส่ได้
   attributes         Json?
   compatibleVehicles Json?
-  publicId           String?
-  secureUrl          String?
-  oilLiters          Decimal?        @db.Decimal(6, 2)
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
-  category           Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  categoryId         Int
-  oilSource          Part?           @relation("OilKit", fields: [oilSourceId], references: [id], onDelete: SetNull)
-  oilSourceId        Int?
-  repairItems        RepairItem[]
-  tireLots           TireLot[]
-  oemNumbers         PartOemNumber[]
-  oilKits            Part[]          @relation("OilKit")
-  shopPurchases      ShopPurchase[]
+
+  // รูปสินค้าบน Cloudinary
+  publicId  String?
+  secureUrl String?
+
+  // ชุดน้ำมันเครื่อง ตัดสต็อกจากขวดน้ำมัน (oilSource) ครั้งละ oilLiters ลิตร
+  oilSource   Part?    @relation("OilKit", fields: [oilSourceId], references: [id], onDelete: SetNull)
+  oilSourceId Int?
+  oilLiters   Decimal? @db.Decimal(6, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  oemNumbers    PartOemNumber[]
+  tireLots      TireLot[]
+  oilKits       Part[]          @relation("OilKit")
+  repairItems   RepairItem[]
+  shopPurchases ShopPurchase[]
 }
 
 // รหัสแท้ (รหัสศูนย์) ของอะไหล่ มีได้หลายรหัสหรือไม่มีเลย ค้นหาในหน้าสต็อกด้วยรหัสนี้ได้
 model PartOemNumber {
   id     Int    @id @default(autoincrement())
-  number String @db.VarChar(50)
   part   Part   @relation(fields: [partId], references: [id], onDelete: Cascade)
   partId Int
+  number String @db.VarChar(50)
 
   @@unique([partId, number])
   @@index([number])
 }
 
+// ยางใหม่แยกล็อตตามสัปดาห์/ปีผลิต ขายล็อตเก่าก่อน
 model TireLot {
-  id        Int      @id @default(autoincrement())
-  dotCode   String
-  quantity  Int
+  id       Int    @id @default(autoincrement())
+  part     Part   @relation(fields: [partId], references: [id], onDelete: Cascade)
+  partId   Int
+  dotCode  String @db.VarChar(10)
+  quantity Int
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  part      Part     @relation(fields: [partId], references: [id], onDelete: Cascade)
-  partId    Int
 
   @@index([partId])
 }
 
 model Service {
-  id          Int          @id @default(autoincrement())
-  name        String       @unique
-  description String?      @db.Text
-  price       Int
-  unit        String?
-  perSide     Boolean      @default(false)
-  groupName   String?      @db.VarChar(50)
-  sortOrder   Int          @default(999)
-  publicId    String?
-  secureUrl   String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  categoryId  Int
+  id           Int      @id @default(autoincrement())
+  category     Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId   Int
+  name         String   @unique
+  description  String?  @db.Text
+  sellingPrice Int
+  unit         String?
+  // คิดราคาแยกข้างซ้าย/ขวา
+  perSide      Boolean  @default(false)
+
+  // บริการชื่อกลุ่มเดียวกันรวมเป็นการ์ดใบเดียว
+  groupName String? @db.VarChar(50)
+  sortOrder Int     @default(999)
+
+  // รูปบน Cloudinary
+  publicId  String?
+  secureUrl String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   repairItems RepairItem[]
 }
 
+// ---------- งานซ่อม ----------
+
 model Repair {
-  id                Int            @id @default(autoincrement())
-  description       String?
-  mileage           Int?
-  totalPrice        Int
-  type              RepairType     @default(GENERAL)
-  status            RepairStatus   @default(IN_PROGRESS)
-  completedAt       DateTime?
-  paymentMethod     PaymentMethod?
-  paidAt            DateTime?
-  chequeBank        String?        @db.VarChar(100)
-  chequeNo          String?        @db.VarChar(50)
-  chequeDate        DateTime?      @db.Date
+  id          Int          @id @default(autoincrement())
+  type        RepairType   @default(GENERAL)
+  status      RepairStatus @default(IN_PROGRESS)
+  totalPrice  Int
+  description String?
+  mileage     Int?
+
+  // ใครเปิดบิล ทำกับรถคันไหน ของลูกค้าคนไหน (บิลขายอะไหล่ไม่มีรถ)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  userId     Int
+  vehicle    Vehicle?  @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  vehicleId  Int?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customerId Int?
+
+  // เลขเอกสาร จดภาษีแล้วงานซ่อมได้ jobNo ตอนเปิดบิล receiptNo ออกตอนออกใบกำกับภาษี
+  jobNo       String? @unique @db.VarChar(20)
+  quotationNo String? @unique @db.VarChar(20)
+  receiptNo   String? @unique @db.VarChar(20)
+  deliveryNo  String? @unique @db.VarChar(20)
+
+  // ชำระเงิน
+  paymentMethod  PaymentMethod?
+  paidAt         DateTime?
+  paymentDueDate DateTime?      @db.Date
+  chequeBank     String?        @db.VarChar(100)
+  chequeNo       String?        @db.VarChar(50)
+  chequeDate     DateTime?      @db.Date
+
+  // มัดจำก่อนเริ่มงาน depositNote = ข้อความรายการบนใบรับเงินมัดจำ (ว่าง = เงินมัดจำค่าอะไหล่)
   depositAmount     Int?
   depositMethod     PaymentMethod?
   depositPaidAt     DateTime?
   depositRefundedAt DateTime?
   depositNote       String?        @db.VarChar(200)
-  paymentDueDate    DateTime?      @db.Date
-  cancelledAt       DateTime?
-  cancelledStatus   RepairStatus?
-  receiptNo         String?        @unique @db.VarChar(20)
-  deliveryNo        String?        @unique @db.VarChar(20)
-  quotationNo       String?        @unique @db.VarChar(20)
-  // จดภาษีแล้ว งานซ่อมได้เลขนี้ตอนเปิดบิล receiptNo ออกตอนออกใบกำกับภาษี
-  jobNo             String?        @unique @db.VarChar(20)
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
-  user              User           @relation(fields: [userId], references: [id], onDelete: Restrict)
-  userId            Int
-  vehicle           Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
-  vehicleId         Int?
-  customer          Customer?      @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  customerId        Int?
-  repairItems       RepairItem[]   @relation("RepairItems")
-  alignmentRedeems  RepairItem[]   @relation("AlignmentRedeem")
-  taxInvoices       TaxInvoice[]
+
+  // ยกเลิก จำสถานะก่อนยกเลิกไว้ย้อนกลับ
+  cancelledAt     DateTime?
+  cancelledStatus RepairStatus?
+
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  repairItems      RepairItem[] @relation("RepairItems")
+  alignmentRedeems RepairItem[] @relation("AlignmentRedeem")
+  taxInvoices      TaxInvoice[]
 }
 
 enum RepairType {
@@ -225,24 +283,30 @@ enum PaymentMethod {
 }
 
 model RepairItem {
-  id                    Int      @id @default(autoincrement())
-  itemName              String?
-  itemUnit              String?
-  side                  Side?
-  unitPrice             Int
-  quantity              Decimal  @default(1) @db.Decimal(10, 2)
-  soldLots              Json?
-  alignmentDeferred     Boolean  @default(false)
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
-  repair                Repair   @relation("RepairItems", fields: [repairId], references: [id], onDelete: Cascade)
-  repairId              Int
-  part                  Part?    @relation(fields: [partId], references: [id], onDelete: SetNull)
-  partId                Int?
-  service               Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
-  serviceId             Int?
-  alignmentFromRepair   Repair?  @relation("AlignmentRedeem", fields: [alignmentFromRepairId], references: [id], onDelete: SetNull)
+  id       Int    @id @default(autoincrement())
+  repair   Repair @relation("RepairItems", fields: [repairId], references: [id], onDelete: Cascade)
+  repairId Int
+
+  // อะไหล่หรือบริการ ลบจากสต็อกแล้วบิลยังเหลือชื่อและหน่วยเดิม
+  part      Part?    @relation(fields: [partId], references: [id], onDelete: SetNull)
+  partId    Int?
+  service   Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  serviceId Int?
+  name      String?
+  unit      String?
+  side      Side?
+  quantity  Decimal  @default(1) @db.Decimal(10, 2)
+  unitPrice Int
+  // ล็อตยางที่ตัดไป ไว้คืนล็อตเดิมเมื่อแก้หรือยกเลิกบิล
+  soldLots  Json?
+
+  // ตั้งศูนย์ครั้งหน้า: เก็บสิทธิ์ไว้ (alignmentDeferred) แล้วมาใช้ในบิลใหม่ (alignmentFromRepair)
+  alignmentDeferred     Boolean @default(false)
+  alignmentFromRepair   Repair? @relation("AlignmentRedeem", fields: [alignmentFromRepairId], references: [id], onDelete: SetNull)
   alignmentFromRepairId Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 enum Side {
@@ -251,25 +315,161 @@ enum Side {
   OTHER
 }
 
+// ลำดับหัวข้อชนิดอะไหล่ในหน้าเช็กช่วงล่าง section = "side" (แท็บซ้ายกับขวาใช้ร่วมกัน) หรือ "other"
+// ชนิดที่ไม่มีในตารางนี้ต่อท้ายเรียงตามตัวอักษร
+model SuspensionTypeOrder {
+  section   String @db.VarChar(10)
+  type      String @db.VarChar(100)
+  sortOrder Int
+
+  @@id([section, type])
+}
+
+// ---------- เลขเอกสาร ----------
+
+// เลขล่าสุดของเอกสารแต่ละชนิดต่อเดือน period = ปีเดือน พ.ศ. เช่น 6912
+model DocumentCounter {
+  prefix String @db.VarChar(4)
+  period String @db.VarChar(4)
+  lastNo Int
+
+  @@id([prefix, period])
+}
+
+// ---------- หน่วยงานและร้านค้า ----------
+
+// ใบวางบิล repairKey = ค่าแฮชของชุดบิลที่รวมกัน วางบิลชุดเดิมซ้ำได้เลขเดิม
+model BillingNote {
+  id         Int      @id @default(autoincrement())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId Int
+  number     String   @unique @db.VarChar(20)
+  repairKey  String   @db.Char(40)
+
+  createdAt DateTime @default(now())
+
+  @@unique([customerId, repairKey])
+}
+
+// อะไหล่ที่ร้านเราไปรับมาจากร้านค้า เลือกจากสต็อกแล้วบวกเข้าสต็อก หักกลบตอนวางบิล
+model ShopPurchase {
+  id         Int      @id @default(autoincrement())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId Int
+  part       Part?    @relation(fields: [partId], references: [id], onDelete: SetNull)
+  partId     Int?
+  takenAt    DateTime @db.Date
+  itemName   String   @db.VarChar(200)
+  quantity   Decimal  @db.Decimal(10, 2)
+  unit       String?  @db.VarChar(20)
+  unitPrice  Int
+
+  // หักกลบในใบวางบิลแล้ว
+  settledAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([customerId, settledAt])
+}
+
+// ---------- ภาษีมูลค่าเพิ่ม ----------
+
+// แถวเดียว (id = 1) startDate ว่าง = ยังไม่จดทะเบียน
+model VatSetting {
+  id                 Int       @id @default(1)
+  startDate          DateTime? @db.Date
+  rate               Decimal   @default(7.00) @db.Decimal(4, 2)
+  // ได้รับอนุมัติ ภ.พ.06 แล้ว
+  abbreviatedEnabled Boolean   @default(false)
+
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+// ใบเสร็จรับเงิน/ใบกำกับภาษีที่ออกให้ลูกค้า
+model TaxInvoice {
+  id       Int            @id @default(autoincrement())
+  repair   Repair         @relation(fields: [repairId], references: [id], onDelete: Restrict)
+  repairId Int
+  number   String         @unique @db.VarChar(20)
+  kind     TaxInvoiceKind @default(FULL)
+  issuedAt DateTime       @default(now())
+
+  // ผู้ซื้อตอนออกใบ
+  buyerName       String?
+  buyerAddress    String? @db.Text
+  buyerTaxId      String? @db.VarChar(13)
+  buyerBranchCode String? @db.VarChar(5)
+
+  // ยอดเงิน
+  baseAmount  Decimal @db.Decimal(12, 2)
+  vatAmount   Decimal @db.Decimal(12, 2)
+  totalAmount Int
+  vatRate     Decimal @db.Decimal(4, 2)
+
+  // ข้อมูลทั้งใบตอนออก แก้บิลทีหลังใบเดิมไม่เปลี่ยน contentHash ไว้ดูว่าบิลถูกแก้หลังออกใบ
+  snapshot    Json
+  contentHash String @db.VarChar(40)
+
+  cancelledAt DateTime?
+
+  @@index([repairId])
+  @@index([issuedAt])
+}
+
+enum TaxInvoiceKind {
+  FULL
+  ABBREVIATED
+}
+
+// ใบกำกับภาษีที่ร้านได้รับจากผู้ขาย ใช้ทำรายงานภาษีซื้อ
+model PurchaseTaxInvoice {
+  id               Int      @id @default(autoincrement())
+  // เดือนภาษีที่นำไปยื่น YYYY-MM ใช้ได้ภายใน 6 เดือนนับจากเดือนที่ออกใบ
+  taxMonth         String   @db.VarChar(7)
+  issuedAt         DateTime @db.Date
+  number           String   @db.VarChar(50)
+  sellerName       String   @db.VarChar(200)
+  sellerTaxId      String   @db.VarChar(13)
+  // null = สำนักงานใหญ่
+  sellerBranchCode String?  @db.VarChar(5)
+  baseAmount       Decimal  @db.Decimal(12, 2)
+  vatAmount        Decimal  @db.Decimal(12, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([sellerTaxId, number])
+  @@index([taxMonth])
+}
+
+// ---------- ลงเวลาพนักงาน (เครื่องสแกน ZKTeco) ----------
+
 model Employee {
-  id          Int          @id @default(autoincrement())
-  zkUserId    String       @unique
-  name        String
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id       Int    @id @default(autoincrement())
+  // รหัสพนักงานในเครื่องสแกน
+  zkUserId String @unique
+  name     String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   attendances Attendance[]
 }
 
 model Attendance {
   id          Int            @id @default(autoincrement())
-  type        AttendanceType
-  statusLabel String
-  scannedAt   DateTime
-  notifiedAt  DateTime?
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
   employee    Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   employeeId  Int
+  type        AttendanceType
+  // ข้อความที่ส่ง Telegram เช่น "เข้างาน (สาย 22 นาที)"
+  statusLabel String
+  scannedAt   DateTime
+  // ส่ง Telegram แล้ว (null = ยังไม่ส่ง)
+  notifiedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([employeeId, scannedAt])
 }
@@ -281,115 +481,4 @@ enum AttendanceType {
   LUNCH_RETURN
   LUNCH_RETURN_LATE
   CLOCK_OUT
-}
-
-model DocumentCounter {
-  prefix String @db.VarChar(4)
-  period String @db.VarChar(4)
-  lastNo Int
-
-  @@id([prefix, period])
-}
-
-// อะไหล่ที่ร้านเราไปรับมาจากร้านค้า เลือกจากสต็อกแล้วบวกเข้าสต็อก หักกลบตอนวางบิล
-model ShopPurchase {
-  id         Int       @id @default(autoincrement())
-  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  customerId Int
-  part       Part?     @relation(fields: [partId], references: [id], onDelete: SetNull)
-  partId     Int?
-  takenAt    DateTime  @db.Date
-  itemName   String    @db.VarChar(200)
-  quantity   Decimal   @db.Decimal(10, 2)
-  unit       String?   @db.VarChar(20)
-  dotCode    String?   @db.VarChar(4)
-  unitPrice  Int
-  settledAt  DateTime?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-
-  @@index([customerId, settledAt])
-}
-
-model BillingNote {
-  id         Int      @id @default(autoincrement())
-  number     String   @unique @db.VarChar(20)
-  repairKey  String   @db.Char(40)
-  createdAt  DateTime @default(now())
-  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  customerId Int
-
-  @@unique([customerId, repairKey])
-}
-
-// ลำดับหัวข้อชนิดอะไหล่ในหน้าเช็กช่วงล่าง group = "side" (แท็บซ้ายกับขวาใช้ร่วมกัน) หรือ "other"
-// ชนิดที่ไม่มีในตารางนี้ต่อท้ายเรียงตามตัวอักษร
-model SuspensionTypeOrder {
-  group     String @db.VarChar(10)
-  type      String @db.VarChar(100)
-  sortOrder Int
-
-  @@id([group, type])
-}
-
-model VatSetting {
-  id                 Int       @id @default(1)
-  startDate          DateTime? @db.Date
-  rate               Decimal   @default(7.00) @db.Decimal(4, 2)
-  // ได้รับอนุมัติ ภ.พ.06 แล้ว
-  abbreviatedEnabled Boolean   @default(false)
-  updatedAt          DateTime  @default(now()) @updatedAt
-}
-
-enum TaxInvoiceKind {
-  FULL
-  ABBREVIATED
-}
-
-model TaxInvoice {
-  id           Int            @id @default(autoincrement())
-  number       String         @unique @db.VarChar(20)
-  kind         TaxInvoiceKind @default(FULL)
-  issuedAt     DateTime       @default(now())
-  repair       Repair         @relation(fields: [repairId], references: [id], onDelete: Restrict)
-  repairId     Int
-  buyerName    String?
-  buyerAddress String?        @db.Text
-  buyerTaxId   String?        @db.VarChar(13)
-  buyerBranch  String?        @db.VarChar(5)
-  totalAmount  Int
-  baseAmount   Decimal        @db.Decimal(12, 2)
-  vatAmount    Decimal        @db.Decimal(12, 2)
-  vatRate      Decimal        @db.Decimal(4, 2)
-  contentHash  String         @db.VarChar(40)
-  snapshot     Json
-  printCount   Int            @default(0)
-  cancelledAt  DateTime?
-  cancelReason String?        @db.VarChar(200)
-  replacesId   Int?           @unique
-  replaces     TaxInvoice?    @relation("TaxInvoiceReissue", fields: [replacesId], references: [id], onDelete: SetNull)
-  replacedBy   TaxInvoice?    @relation("TaxInvoiceReissue")
-
-  @@index([repairId])
-  @@index([issuedAt])
-}
-
-// ใบกำกับภาษีที่ร้านได้รับจากผู้ขาย ใช้ทำรายงานภาษีซื้อ
-model PurchaseTaxInvoice {
-  id           Int      @id @default(autoincrement())
-  // เดือนภาษีที่นำไปยื่น YYYY-MM ใช้ได้ภายใน 6 เดือนนับจากเดือนที่ออกใบ
-  taxMonth     String   @db.VarChar(7)
-  issuedAt     DateTime @db.Date
-  number       String   @db.VarChar(50)
-  sellerName   String   @db.VarChar(200)
-  sellerTaxId  String   @db.VarChar(13)
-  // null = สำนักงานใหญ่
-  sellerBranch String?  @db.VarChar(5)
-  baseAmount   Decimal  @db.Decimal(12, 2)
-  vatAmount    Decimal  @db.Decimal(12, 2)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  @@unique([sellerTaxId, number])
-  @@index([taxMonth])
 }

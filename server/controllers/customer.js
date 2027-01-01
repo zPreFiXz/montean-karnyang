@@ -117,7 +117,7 @@ exports.getCustomer = async (req, res) => {
       status: true,
       totalPrice: true,
       createdAt: true,
-      repairItems: { select: { itemName: true, partId: true } },
+      repairItems: { select: { name: true, partId: true } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -435,20 +435,6 @@ exports.deleteShopPurchase = async (req, res) => {
         where: { id: part.id },
         data: { stockQuantity: { decrement: quantity } },
       });
-      if (purchase.dotCode) {
-        const lot = await tx.tireLot.findFirst({
-          where: { partId: part.id, dotCode: purchase.dotCode },
-        });
-        if (lot) {
-          const left = lot.quantity - quantity;
-          await (left > 0
-            ? tx.tireLot.update({
-                where: { id: lot.id },
-                data: { quantity: left },
-              })
-            : tx.tireLot.delete({ where: { id: lot.id } }));
-        }
-      }
     }
     await tx.shopPurchase.delete({ where: { id: purchase.id } });
   });
@@ -533,10 +519,10 @@ const findBillRepairs = async (id, month, { reprint = false } = {}) => {
       // ใบวางบิลแบบแสดงรายการอะไหล่ (ดู billItemRows)
       repairItems: {
         select: {
-          itemName: true,
+          name: true,
           quantity: true,
           unitPrice: true,
-          itemUnit: true,
+          unit: true,
           part: { select: { unit: true } },
           service: { select: { name: true, unit: true } },
         },

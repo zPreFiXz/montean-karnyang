@@ -30,7 +30,7 @@ const downloadPurchaseTaxCsv = (invoices, month) => {
     invoice.number,
     invoice.sellerName,
     invoice.sellerTaxId,
-    branchLabel(invoice.sellerBranch),
+    branchLabel(invoice.sellerBranchCode),
     invoice.baseAmount.toFixed(2),
     invoice.vatAmount.toFixed(2),
     totalOf(invoice).toFixed(2),
@@ -89,7 +89,7 @@ const PurchaseTaxSection = ({ report, month, vatRate, onSaved }) => {
                       key={invoice.id}
                       icon={ShoppingCart}
                       title={invoice.sellerName}
-                      subtitle={`${invoice.number} | ${branchLabel(invoice.sellerBranch)}`}
+                      subtitle={`${invoice.number} | ${branchLabel(invoice.sellerBranchCode)}`}
                       amount={totalOf(invoice)}
                       vatAmount={invoice.vatAmount}
                       onClick={() => setEditing(invoice)}

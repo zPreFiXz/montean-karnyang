@@ -11,7 +11,7 @@ exports.getSuspensionTypeOrder = async (req, res) => {
     Object.fromEntries(
       GROUPS.map((group) => [
         group,
-        rows.filter((row) => row.group === group).map((row) => row.type),
+        rows.filter((row) => row.section === group).map((row) => row.type),
       ]),
     ),
   );
@@ -36,9 +36,13 @@ exports.updateSuspensionTypeOrder = async (req, res) => {
   ];
 
   await prisma.$transaction([
-    prisma.suspensionTypeOrder.deleteMany({ where: { group } }),
+    prisma.suspensionTypeOrder.deleteMany({ where: { section: group } }),
     prisma.suspensionTypeOrder.createMany({
-      data: clean.map((type, index) => ({ group, type, sortOrder: index + 1 })),
+      data: clean.map((type, index) => ({
+        section: group,
+        type,
+        sortOrder: index + 1,
+      })),
     }),
   ]);
 

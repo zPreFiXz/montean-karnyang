@@ -47,7 +47,7 @@ exports.createService = async (req, res) => {
   const created = await prisma.service.create({
     data: {
       name,
-      price,
+      sellingPrice: price,
       description: description || null,
       unit: unit || null,
       perSide: !!perSide,
@@ -108,7 +108,7 @@ exports.updateService = async (req, res) => {
       where: { id: Number(id) },
       data: {
         name,
-        price,
+        sellingPrice: price,
         description: description || null,
         unit: unit || null,
         perSide: !!perSide,
@@ -127,8 +127,8 @@ exports.updateService = async (req, res) => {
     // ชื่อในบิลตามชื่อในคลัง เปลี่ยนเฉพาะบรรทัดที่ยังเป็นชื่อเดิมตรงตัว (ดู updatePart)
     if (before && before.name !== name) {
       await tx.repairItem.updateMany({
-        where: { serviceId: Number(id), itemName: before.name },
-        data: { itemName: name },
+        where: { serviceId: Number(id), name: before.name },
+        data: { name },
       });
     }
   });

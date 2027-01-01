@@ -613,7 +613,7 @@ export const purchaseTaxInvoiceSchema = z
       .regex(/^[0-9]{13}$/, "กรุณากรอกเลขประจำตัวผู้เสียภาษีอากร 13 หลัก")
       .refine(isValidTaxId, "เลขประจำตัวผู้เสียภาษีอากรไม่ถูกต้อง"),
     // ว่าง = สำนักงานใหญ่
-    sellerBranch: z
+    sellerBranchCode: z
       .string()
       .regex(/^[0-9]{5}$/, "กรุณากรอกรหัสสาขา 5 หลัก")
       .or(z.literal("")),

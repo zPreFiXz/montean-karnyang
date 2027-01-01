@@ -160,7 +160,7 @@ const RepairDetail = () => {
   const [isStatusEditOpen, setIsStatusEditOpen] = useState(false);
   const { user } = useAuthStore();
 
-  // หลังพิมพ์ใบกำกับภาษี เลขที่ออกแล้วกับคำว่าสำเนาต้องตามมา ไม่ต้องหมุนทั้งหน้า
+  // หลังพิมพ์ใบกำกับภาษี เลขที่ออกแล้วต้องตามมา ไม่ต้องหมุนทั้งหน้า
   const refreshTaxInvoice = async () => {
     try {
       const res = await getRepair(id);
@@ -538,7 +538,7 @@ const RepairDetail = () => {
 
   // ใช้ชื่อและราคาตามที่บันทึกในบิล ไม่ใช่ของปัจจุบันในคลัง
   const toPreviewItem = (item) => ({
-    name: item.itemName,
+    name: item.name,
     // ชื่อในบิลถูกพิมพ์ทับได้ จึงดูจากบริการต้นทาง
     isPartLine: isPartLikeItem(item),
     category: item.part?.category || item.service?.category || null,

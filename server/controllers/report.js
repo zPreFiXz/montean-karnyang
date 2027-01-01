@@ -12,7 +12,7 @@ const PART_LIKE_SERVICE_NAMES = ["อะไหล่อื่นๆ", "จุ๊
 // ส่วนลดกับเทิร์นยางเก่าหักจากยอด ไม่ใช่ของที่ขาย (ต้องตรงกับ DISCOUNT_SERVICE_NAMES ฝั่งหน้าเว็บ)
 const DISCOUNT_SERVICE_NAMES = ["ส่วนลด", "เทิร์นยางเก่า"];
 const isDiscount = (item) =>
-  DISCOUNT_SERVICE_NAMES.includes(item.service?.name || item.itemName) ||
+  DISCOUNT_SERVICE_NAMES.includes(item.service?.name || item.name) ||
   Number(item.unitPrice) < 0;
 
 // ขอบเขตวันส่งมาจากหน้าเว็บ ตรงกับรายงานยอดขาย
@@ -26,8 +26,8 @@ const parseRange = (query) => {
 };
 
 const PART_ITEM_SELECT = {
-  itemName: true,
-  itemUnit: true,
+  name: true,
+  unit: true,
   unitPrice: true,
   quantity: true,
   part: {
@@ -58,7 +58,7 @@ const groupPartItems = (items) => {
       ? `part:${item.part.id}`
       : item.service && !isPlaceholder
         ? `service:${item.service.id}`
-        : `name:${serviceName || ""}:${(item.itemName || "").trim()}`;
+        : `name:${serviceName || ""}:${(item.name || "").trim()}`;
 
     if (!groups.has(key)) {
       groups.set(key, {
@@ -84,9 +84,9 @@ const groupPartItems = (items) => {
         name: item.part
           ? item.part.name
           : isPlaceholder
-            ? item.itemName || serviceName
-            : serviceName || item.itemName,
-        unit: item.part?.unit || item.itemUnit || item.service?.unit || "",
+            ? item.name || serviceName
+            : serviceName || item.name,
+        unit: item.part?.unit || item.unit || item.service?.unit || "",
         secureUrl: item.part?.secureUrl || item.service?.secureUrl || null,
         quantity: 0,
         revenue: 0,
@@ -223,7 +223,7 @@ exports.getVehicleModelReport = async (req, res) => {
         part.id,
         {
           stockQuantity: Number(withStock.stockQuantity) || 0,
-          minStockLevel: withStock.minStockLevel,
+          minStockLevel: Number(withStock.minStockLevel) || 0,
           unlimitedStock: !!withStock.unlimitedStock,
           isOilKit: Boolean(part.oilSourceId && part.oilSource),
         },

@@ -84,7 +84,7 @@ describe("ลำดับรายการบิลช่วงล่าง", (
     ];
     const rows = buildReceiptPages(repairWith(items, { type: "SUSPENSION" }))
       .pages.flat()
-      .map(({ item, sideLabel }) => `${item.itemName} ${sideLabel}`.trim());
+      .map(({ item, sideLabel }) => `${item.name} ${sideLabel}`.trim());
     expect(rows).toEqual([
       "ตั้งศูนย์",
       "ลูกหมากปีกนกล่าง L-R",

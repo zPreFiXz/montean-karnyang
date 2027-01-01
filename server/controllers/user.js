@@ -42,7 +42,7 @@ exports.createUser = async (req, res) => {
   await prisma.user.create({
     data: {
       email,
-      password: hashPassword,
+      passwordHash: hashPassword,
       name,
       role,
     },
@@ -91,7 +91,7 @@ exports.updateUser = async (req, res) => {
   if (role) updateData.role = role;
 
   if (password) {
-    updateData.password = bcrypt.hashSync(password, 10);
+    updateData.passwordHash = bcrypt.hashSync(password, 10);
   }
 
   await prisma.user.update({

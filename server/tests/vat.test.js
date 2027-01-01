@@ -81,8 +81,8 @@ const bill = (extra = {}) => ({
   },
   vehicle: null,
   repairItems: [
-    { id: 1, itemName: "ลูกหมากปีกนกล่าง", quantity: 2, unitPrice: 1200 },
-    { id: 2, itemName: "ค่าแรง", quantity: 1, unitPrice: 4550 },
+    { id: 1, name: "ลูกหมากปีกนกล่าง", quantity: 2, unitPrice: 1200 },
+    { id: 2, name: "ค่าแรง", quantity: 1, unitPrice: 4550 },
   ],
   ...extra,
 });
@@ -90,13 +90,6 @@ const bill = (extra = {}) => ({
 const fakeDb = (repair) => {
   const invoices = [];
   const counters = new Map();
-  const withReplaces = (row) =>
-    row && {
-      ...row,
-      replaces: row.replacesId
-        ? { number: invoices.find((i) => i.id === row.replacesId).number }
-        : null,
-    };
   const matches = (row, where) =>
     row.repairId === where.repairId &&
     (where.cancelledAt !== null || row.cancelledAt === null);
@@ -127,18 +120,15 @@ const fakeDb = (repair) => {
     },
     taxInvoice: {
       findFirst: async ({ where }) =>
-        withReplaces(
-          [...invoices].reverse().find((row) => matches(row, where)) || null,
-        ),
+        [...invoices].reverse().find((row) => matches(row, where)) || null,
       create: async ({ data }) => {
         const row = {
           id: invoices.length + 1,
-          printCount: 0,
           cancelledAt: null,
           ...data,
         };
         invoices.push(row);
-        return withReplaces(row);
+        return row;
       },
       update: async ({ where, data }) =>
         Object.assign(
@@ -169,7 +159,7 @@ test("พิมพ์ครั้งแรกออกเลข RE ลงบิ�
   assert.equal(repair.receiptNo, "RE-7001-0001");
   assert.equal(first.baseAmount, 6495.33);
   assert.equal(first.vatAmount, 454.67);
-  assert.equal(first.buyerBranch, "00000");
+  assert.equal(first.buyerBranchCode, "00000");
   const again = await ensureTaxInvoice(db, repair, setting, now);
   assert.equal(again.id, first.id);
   assert.equal(db.invoices.length, 1);
@@ -179,16 +169,14 @@ test("แก้บิลหลังออกใบ ใบในระบบแ�
   const repair = bill();
   const db = fakeDb(repair);
   await ensureTaxInvoice(db, repair, setting, now);
-  db.invoices[0].printCount = 1;
 
   // แก้ข้อความที่ไม่ได้พิมพ์บนใบ ใบไม่เปลี่ยน
   repair.description = "ลูกค้าบอกให้เช็กเสียงดัง";
   await syncTaxInvoice(db, 7);
-  assert.equal(db.invoices[0].printCount, 1);
 
   repair.repairItems = [
     ...repair.repairItems,
-    { id: 3, itemName: "ตั้งศูนย์", quantity: 1, unitPrice: 400 },
+    { id: 3, name: "ตั้งศูนย์", quantity: 1, unitPrice: 400 },
   ];
   repair.totalPrice = 7350;
   await syncTaxInvoice(db, 7);
@@ -198,8 +186,6 @@ test("แก้บิลหลังออกใบ ใบในระบบแ�
   assert.equal(invoice.number, "RE-7001-0001");
   assert.deepEqual(invoice.issuedAt, now);
   assert.equal(invoice.totalAmount, 7350);
-  // พิมพ์ครั้งถัดไปเป็นต้นฉบับของใบใหม่
-  assert.equal(invoice.printCount, 0);
 
   const next = bill({ id: 8 });
   const nextInvoice = await ensureTaxInvoice(
@@ -234,13 +220,12 @@ test("ไม่มีชื่อหรือที่อยู่ผู้ซ�
   assert.equal(db.invoices.length, 0);
 });
 
-test("รับเงินแล้วยังไม่เคยพิมพ์ ออกเลขไว้ให้ พิมพ์ครั้งแรกยังเป็นต้นฉบับ", async () => {
+test("รับเงินแล้วยังไม่เคยพิมพ์ ออกเลขไว้ให้", async () => {
   const repair = bill();
   const db = fakeDb(repair);
   await issueTaxInvoiceOnPaid(db, 7, now);
   assert.equal(db.invoices.length, 1);
   const view = await taxInvoiceForView(db, repair, now);
-  assert.equal(view.isCopy, false);
   assert.equal(view.isPreview, undefined);
 });
 
@@ -341,8 +326,7 @@ test("ใช้ใบอย่างย่อได้ ค่าเริ่ม�
     now,
   );
   assert.equal(short.kind, "ABBREVIATED");
-  // บริษัทขอใบอย่างย่อ เลขเดิม พิมพ์ใหม่เป็นต้นฉบับ
-  db.invoices[0].printCount = 2;
+  // บริษัทขอใบอย่างย่อ เลขเดิม
   const switched = await ensureTaxInvoice(
     db,
     company,
@@ -352,7 +336,6 @@ test("ใช้ใบอย่างย่อได้ ค่าเริ่ม�
   );
   assert.equal(switched.kind, "ABBREVIATED");
   assert.equal(switched.number, "RE-7001-0001");
-  assert.equal(switched.printCount, 0);
   // ไม่ได้เปิดใช้ใบอย่างย่อ เลือกอย่างย่อไม่ได้
   const forced = await ensureTaxInvoice(
     fakeDbWith(db, person),

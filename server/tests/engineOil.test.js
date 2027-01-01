@@ -5,7 +5,7 @@ const { engineOilLitersOf, engineOilRangeOf } = require("../utils/engineOil");
 test("นับลิตรจากชุดน้ำมัน ขายเป็นลิตร และขนาดในชื่อ", () => {
   assert.equal(
     engineOilLitersOf({
-      itemName: "(8L) ชุดน้ำมันเครื่อง",
+      name: "(8L) ชุดน้ำมันเครื่อง",
       quantity: 1,
       part: { oilLiters: "8" },
     }),
@@ -13,16 +13,16 @@ test("นับลิตรจากชุดน้ำมัน ขายเป�
   );
   assert.equal(
     engineOilLitersOf({
-      itemName: "VALVOLINE น้ำมันเครื่อง DIESEL300 (15W40)",
-      itemUnit: "ลิตร",
+      name: "VALVOLINE น้ำมันเครื่อง DIESEL300 (15W40)",
+      unit: "ลิตร",
       quantity: "6.5",
     }),
     6.5,
   );
   assert.equal(
     engineOilLitersOf({
-      itemName: "น้ำมันเครื่อง (6+3/9L)",
-      itemUnit: "ชุด",
+      name: "น้ำมันเครื่อง (6+3/9L)",
+      unit: "ชุด",
       quantity: 1,
     }),
     9,
@@ -31,30 +31,30 @@ test("นับลิตรจากชุดน้ำมัน ขายเป�
 
 test("ไม่นับกรอง น็อต ค่าแรง และน้ำมันอื่น", () => {
   for (const item of [
-    { itemName: "กรองน้ำมันเครื่อง", itemUnit: "ลิตร", quantity: 1 },
-    { itemName: "SST น็อตถ่ายน้ำมันเครื่อง TFR", itemUnit: "ตัว", quantity: 1 },
-    { itemName: "ค่าแรงเปลี่ยนน้ำมันเครื่อง", serviceId: 3, quantity: 1 },
+    { name: "กรองน้ำมันเครื่อง", unit: "ลิตร", quantity: 1 },
+    { name: "SST น็อตถ่ายน้ำมันเครื่อง TFR", unit: "ตัว", quantity: 1 },
+    { name: "ค่าแรงเปลี่ยนน้ำมันเครื่อง", serviceId: 3, quantity: 1 },
     {
-      itemName: "VALVOLINE น้ำมันเกียร์ (80W90)",
-      itemUnit: "ลิตร",
+      name: "VALVOLINE น้ำมันเกียร์ (80W90)",
+      unit: "ลิตร",
       quantity: 2,
     },
   ]) {
-    assert.equal(engineOilLitersOf(item), 0, item.itemName);
+    assert.equal(engineOilLitersOf(item), 0, item.name);
   }
 });
 
 test("ช่วงลิตรต่อบิล ไม่นับบิลที่เติมแค่ 1 ลิตร", () => {
   const range = engineOilRangeOf([
-    { repairId: 1, itemName: "น้ำมันเครื่อง", itemUnit: "ลิตร", quantity: 6 },
-    { repairId: 1, itemName: "น้ำมันเครื่อง", itemUnit: "ลิตร", quantity: 1 },
+    { repairId: 1, name: "น้ำมันเครื่อง", unit: "ลิตร", quantity: 6 },
+    { repairId: 1, name: "น้ำมันเครื่อง", unit: "ลิตร", quantity: 1 },
     {
       repairId: 2,
-      itemName: "(8L) ชุดน้ำมันเครื่อง",
+      name: "(8L) ชุดน้ำมันเครื่อง",
       quantity: 1,
       part: { oilLiters: 8 },
     },
-    { repairId: 3, itemName: "น้ำมันเครื่อง", itemUnit: "ลิตร", quantity: 1 },
+    { repairId: 3, name: "น้ำมันเครื่อง", unit: "ลิตร", quantity: 1 },
   ]);
   assert.deepEqual(range, { min: 7, max: 8, billCount: 2 });
   assert.deepEqual(engineOilRangeOf([]), {

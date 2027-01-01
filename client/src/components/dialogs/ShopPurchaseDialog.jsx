@@ -134,11 +134,6 @@ const ShopPurchaseDialog = ({
                 <InfoRow label="จำนวน:">
                   {`${formatQuantity(editingItem?.quantity)} ${unit}`.trim()}
                 </InfoRow>
-                {editingItem?.dotCode && (
-                  <InfoRow label="สัปดาห์/ปีผลิต:">
-                    {editingItem.dotCode}
-                  </InfoRow>
-                )}
                 <FormInput
                   register={register}
                   name="unitPrice"

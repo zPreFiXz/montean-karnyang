@@ -102,7 +102,7 @@ exports.lookupVehicleByPlate = async (req, res) => {
           },
           repairItems: {
             select: {
-              itemName: true,
+              name: true,
               part: { select: { name: true } },
               service: { select: { name: true } },
             },
